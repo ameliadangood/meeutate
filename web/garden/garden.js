@@ -1,5 +1,4 @@
-// The screens: the tree, one flower up close, and meeting someone.
-import { startScanner } from '../scanner.js';
+// Everything happens on the tree. Tapping a flower moves in close, and tapping away moves back out.
 import { stranger, express } from './genes.js';
 import { draw } from './flower.js';
 import { openGarden, decodeCard, branchOf } from './state.js';
@@ -9,185 +8,152 @@ import { makeTree } from './tree.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)'), time = () => performance.now() / 1000;
 let store = null; try { store = localStorage; } catch { /* blocked */ }
 const size = Number(new URLSearchParams(location.search).get('test') ?? document.documentElement.dataset.test), testing = SIZES.includes(size); if (testing) store = memory();
-const garden = openGarden(store), canvas = $('tree'), tree = makeTree(canvas, () => garden.nodes);
-let focus = null, shown = null, sharing = null, fresh = [], cutting = null, plots = [], big = null, minis = [], stopCamera = null, opened = 0, sharp = Math.min(devicePixelRatio || 1, 2), soon;
+const garden = openGarden(store), canvas = $('tree'), tree = makeTree(canvas, () => garden.nodes), sharp = Math.min(devicePixelRatio || 1, 2);
+let focus = null, shown = null, cutting = null, plots = [], minis = [], parcel = null, keys = false;
 
 const say = text => { $('say').textContent = text; };
-const mine = n => express(n.g, n.v), guest = () => express(garden.pending.g, garden.pending.v);
+const guest = () => express(garden.pending.g, garden.pending.v);
 function flower(g, size, label) { const el = document.createElement('canvas'); el.style.width = el.style.height = size; el.setAttribute('role', 'img'); el.setAttribute('aria-label', label); minis.push({ el, g }); return el; }
-const newest = () => garden.leaves().reduce((a, b) => (b.at >= a.at ? b : a));
 
-// ---- Moving between screens
-const PANELS = ['inside', 'meeting', 'scanning', 'orchard', 'litter', 'picture'];
-function screen(name) {
-  stopCamera?.(); stopCamera = null; clearTimeout(soon); minis = []; plots = []; big = null; if (name !== 'inside') shown = null; say('');
-  for (const p of PANELS) $(p).hidden = p !== name;
-  $('low').inert = $('snip').inert = canvas.inert = $('showTree').inert = $('again').inert = $('toOrchard').inert = !!name;
+// ---- What's on screen
+const PANELS = ['picture', 'orchard'];
+function clear(panel) {
+  minis = []; plots = []; shown = cutting = parcel = null; say('');
+  for (const p of PANELS) $(p).hidden = p !== panel;
+  for (const id of ['sprouts', 'kin', 'back', 'regrow', 'gift', 'snip', 'share', 'again', 'toOrchard', 'arrive', 'sizes']) $(id).hidden = true;
+  canvas.inert = !!panel;
 }
-// The tree. With someone's flower in hand, it asks where to branch.
+// The whole tree. With someone's flower in hand, it asks where to graft it.
 function home(text) {
-  focus = cutting = null; screen(null); $('snip').hidden = true; $('toOrchard').hidden = garden.trees.length < 2; $('low').hidden = !garden.pending; $('showTree').hidden = testing || !!garden.pending || garden.nodes.length < 2;
-  if (garden.pending) $('theirs').replaceChildren(flower(guest(), '60px', 'Their flower'));
-  if (fresh.length) { tree.grew(fresh, time()); fresh = []; } // whatever grew while you were up close grows in now
-  say(text ?? (garden.full ? 'This tree is full. Take a cutting to make room.' : garden.ready && !garden.pending ? 'This tree is ready for a cutting' : !garden.pending && garden.nodes.length < 4 ? 'Tap a flower to look closer' : ''));
+  clear(); const p = garden.pending, bare = garden.nodes.length < 4;
+  $('sizes').hidden = !testing; $('gift').hidden = !p; $('share').hidden = !!p; $('share').textContent = 'Share tree'; $('again').hidden = $('arrive').hidden = !!p || testing; $('toOrchard').hidden = !!p || garden.trees.length < 2;
+  if (p) { $('theirs').replaceChildren(flower(guest(), '88px', 'Their flower')); $('giftSay').textContent = garden.nodes.length === 1 && p.sent ? 'This flower is for you. Tap yours to graft it on.' : 'Tap where you want to graft it'; }
+  say(text ?? (p ? '' : garden.full ? 'This tree is full. Press and hold a branch to cut it off.' : garden.ready ? 'Ready for a cutting. Press and hold a branch.' : bare ? 'Tap a flower to look closer' : ''));
 }
-function bloom(el, g) { big = { el, g }; opened = time(); }
-// One flower up close. This is where everything happens.
-function open(n, text = '') {
-  shown = n; screen('inside');
-  const link = (k, label) => { const b = document.createElement('button'); b.append(flower(mine(k), '64px', label)); b.onclick = () => open(k); return b; };
-  $('kids').replaceChildren(...n.kids.map(k => link(k, 'What grew from it')));
-  const from = []; if (n.parent) from.push(link(n.parent, 'What it grew from')); else if (n.stock) from.push(flower(express(n.stock.g, n.stock.v), '64px', 'What it was cut from')); if (n.theirs) { const d = document.createElement('div'); d.className = 'theirs'; d.append(flower(express(n.theirs, n.tv), '64px', "Someone else's flower")); from.push(d); }
-  $('folks').replaceChildren(...from); $('s1').style.visibility = n.kids.length ? '' : 'hidden'; $('s2').style.visibility = from.length ? '' : 'hidden';
-  const holding = !!garden.pending; $('evolve').hidden = holding || !!n.kids.length; $('meet').hidden = holding; $('here').hidden = !holding; $('cutting').hidden = holding || !n.parent;
-  $('evolve').disabled = $('meet').disabled = garden.full; $('insideSay').textContent = text;
-  bloom($('big'), mine(n)); $('inside').focus({ preventScroll: true });
+// Close up on one flower. If nothing has grown today, three possibilities sprout from it.
+function open(n, text = '', anyway = false) {
+  clear(); shown = focus = n; $('back').hidden = $('share').hidden = false; $('share').textContent = 'Share flower'; say(text);
+  const can = !n.kids.length && !garden.full && !text;
+  if (can && (garden.rested || anyway)) {
+    $('sprouts').hidden = false;
+    $('brood').replaceChildren(...garden.brood(n).map((g, i) => { const b = document.createElement('button'); b.append(flower(express(g, garden.vitality), 'min(30vw,20dvh,160px)', `Choice ${i + 1}`)); b.onclick = () => grow(n, i); return b; }));
+  } else $('regrow').hidden = !can;
+  const kin = n.theirs ? [n.theirs, n.tv, "Someone else's flower"] : n.stock ? [n.stock.g, n.stock.v, 'What it was cut from'] : null;
+  if (kin) { $('kin').hidden = false; $('kin').replaceChildren(flower(express(kin[0], kin[1]), '64px', kin[2])); }
 }
 
 // ---- Growing
-// Alone: three to choose from. Backing out keeps the same three.
-function choose(n) {
-  screen('litter'); shown = n;
-  $('brood').replaceChildren(...garden.brood(n).map((g, i) => { const b = document.createElement('button'); b.append(flower(express(g, garden.vitality), 'min(30vw,24dvh,150px)', `Choice ${i + 1}`)); b.onclick = () => { if (caughtUp()) return; const kid = garden.evolve(n, tree.direction(n, false), i); if (kid) fresh.push(kid); open(kid ?? n); }; return b; }));
-  $('parent').replaceChildren(flower(mine(n), 'min(30vw,24dvh,150px)', 'What they grew from')); $('litter').focus({ preventScroll: true });
-}
-$('evolve').onclick = () => { if (!caughtUp()) choose(shown); };
-$('unpick').onclick = () => open(shown);
-// With someone: it opens where you grafted it.
+function grow(n, i) { if (caughtUp()) return; const kid = garden.evolve(n, tree.direction(n, false), i); if (kid) tree.grew([kid], time()); home(kid ? '' : undefined); canvas.focus({ preventScroll: true }); }
+$('regrow').onclick = () => { if (!caughtUp()) open(shown, '', true); };
 function graft(n) {
   if (caughtUp()) return; const { sent } = garden.pending, kid = garden.branch(n, tree.direction(n, true)); if (!kid) return home();
-  fresh.push(kid); open(kid, sent ? 'Share it to show them what it became' : 'Now let them scan yours');
+  tree.grew([kid], time()); open(kid, sent ? 'Share it to show them what it became' : 'Grafted');
 }
-$('here').onclick = () => graft(shown);
+$('back').onclick = () => { home(); canvas.focus({ preventScroll: true }); };
 $('drop').onclick = () => { garden.leave(); home(); };
+function choose(n) { if (cutting) consider(n); else if (garden.pending) graft(n); else open(n); }
 
-// ---- Cutting: the branch lights up on the tree, and nothing happens until you say so
+// ---- Cutting: hold a branch and it lights up. Nothing happens until you say so
 function consider(n) {
-  if (!n.parent) return; home(''); cutting = branchOf(n); $('snip').hidden = false; $('toOrchard').hidden = $('showTree').hidden = true; const days = garden.wait;
+  if (!n.parent) { home("A tree's first flower can't be cut"); return; }
+  clear(); cutting = branchOf(n); $('snip').hidden = false; const days = garden.wait;
   $('snipSay').textContent = days ? `You can take your next cutting in ${days} ${days === 1 ? 'day' : 'days'}` : 'Plant this branch as its own tree?';
   $('cut').textContent = days ? 'Test: cut anyway' : 'Cut and plant'; $('cut').className = days ? 'act' : 'act go';
 }
-$('cutting').onclick = () => { if (!caughtUp()) consider(shown); };
 $('keep').onclick = () => home();
 $('cut').onclick = () => { const n = cutting[0]; if (caughtUp()) return; if (garden.cut(n, true)) settleIn('Your cutting has taken root', true); };
 // Shows whichever tree is current. A new cutting grows in from the ground.
-function settleIn(text, planted) { sharing = null; fresh = []; tree.reload(); if (planted) tree.grew(garden.nodes.slice(1), time()); home(text); }
+function settleIn(text, planted) { focus = null; tree.reload(); if (planted) tree.grew(garden.nodes.slice(1), time()); home(text); }
 
 // ---- The orchard
 function orchard() {
-  if (caughtUp()) return; screen('orchard');
+  if (caughtUp()) return; clear('orchard');
   $('plots').replaceChildren(...garden.trees.map((nodes, i) => { const b = document.createElement('button'), c = document.createElement('canvas'); b.setAttribute('aria-label', `Tree ${i + 1}, ${nodes.length} ${nodes.length === 1 ? 'flower' : 'flowers and rings'}`); if (i === garden.now) b.setAttribute('aria-current', 'true'); b.append(c); b.onclick = () => { if (caughtUp()) return; garden.visit(i); settleIn(); }; plots.push(makeTree(c, () => nodes)); return b; }));
   for (const p of plots) { p.resize(); p.reload(30); } plots.forEach(p => p.draw(time(), PLOT)); $('orchard').focus({ preventScroll: true });
 }
 const PLOT = { low: 18, head: 14, bare: true };
 $('toOrchard').onclick = orchard; $('leave').onclick = () => home();
 
-// ---- Sharing: a picture, and for a flower, a link that lets someone graft it
-let parcel = null;
+// ---- Sharing whatever you're looking at: a flower comes with a link that grafts it, a tree is just a picture
 const here = () => location.origin + location.pathname;
-async function picture(n) {
-  screen('picture'); const mail = parcel = { n, link: n ? `${here()}#sent-${garden.card(n)}` : here(), file: null };
-  $('photo').removeAttribute('src'); $('photo').alt = n ? 'Your flower' : 'Your tree'; $('inPerson').hidden = !n; $('copy').textContent = 'Copy link'; $('send').hidden = !navigator.share; $('send').disabled = true; $('picture').focus({ preventScroll: true });
-  const blob = await (n ? flowerPicture(n) : treePicture(garden.nodes)); if (parcel !== mail) return;
-  if (blob) { mail.file = new File([blob], n ? 'flower.jpg' : 'tree.jpg', { type: blob.type }); const old = $('photo').dataset.url; if (old) URL.revokeObjectURL(old); $('photo').src = $('photo').dataset.url = URL.createObjectURL(blob); }
-  $('send').disabled = false;
-}
-$('send').onclick = async () => {
-  const { n, link, file } = parcel, text = `${n ? 'Graft this flower onto your tree' : 'My tree so far'}: ${link}`, all = file && { files: [file], text };
-  try { await navigator.share(all && navigator.canShare?.(all) ? all : { text }); } catch { /* they changed their mind */ }
+$('share').onclick = async () => {
+  if (caughtUp()) return; const n = shown, link = n ? `${here()}#sent-${garden.card(n)}` : here(), text = `${n ? 'Graft this flower onto your tree' : 'My tree so far'}: ${link}`;
+  $('share').disabled = true; let blob = null; try { blob = await (n ? flowerPicture(n) : treePicture(garden.nodes)); } catch { /* the link still works */ } $('share').disabled = false;
+  if (!navigator.share) return preview(n, link, blob);
+  const files = blob && [new File([blob], n ? 'flower.jpg' : 'tree.jpg', { type: blob.type })], all = files && { files, text };
+  try { await navigator.share(all && navigator.canShare?.(all) ? all : { text }); } catch (e) { if (e.name !== 'AbortError') preview(n, link, blob); }
 };
+// For browsers without a share menu.
+function preview(n, link, blob) {
+  clear('picture'); parcel = { n, link }; const old = $('photo').dataset.url; if (old) URL.revokeObjectURL(old);
+  $('photo').hidden = !blob; if (blob) $('photo').src = $('photo').dataset.url = URL.createObjectURL(blob); $('photo').alt = n ? 'Your flower' : 'Your tree'; $('copy').textContent = 'Copy link'; $('picture').focus({ preventScroll: true });
+}
 $('copy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(parcel.link); } catch { ok = false; } $('copy').textContent = ok ? 'Copied' : "Couldn't copy the link"; };
-$('inPerson').onclick = () => share(parcel.n);
-$('unshare').onclick = () => { if (parcel.n) open(parcel.n); else home(); };
-$('showTree').onclick = () => { if (!caughtUp()) picture(null); };
+$('unshare').onclick = () => { const { n } = parcel; if (n) open(n); else home(); };
 
-// ---- Meeting
-function share(n) {
-  sharing = n; screen('meeting'); $('card').hidden = $('scan').hidden = $('stranger').hidden = false; $('branch').hidden = $('elsewhere').hidden = $('yours').hidden = true; $('back').textContent = 'Back'; $('meetSay').textContent = 'Let them scan yours';
-  $('flower').replaceChildren(flower(mine(n), 'min(44vw,var(--mine))', 'Your flower'));
-  const q = window.qrcode(0, 'M'); q.addData(here() + '#' + garden.card(n)); q.make();
-  const m = q.getModuleCount(); let d = ''; for (let y = 0; y < m; y++) for (let x = 0; x < m; x++) if (q.isDark(y, x)) d += `M${x + 4} ${y + 4}h1v1h-1z`;
-  $('card').innerHTML = `<svg viewBox="0 0 ${m + 8} ${m + 8}" shape-rendering="crispEdges" role="img" aria-label="Your code"><path d="${d}"/></svg>`;
-}
-function theirs(first = false) { // a moment with their flower
-  const from = sharing ?? (garden.nodes.length === 1 ? garden.nodes[0] : null);
-  screen('meeting'); sharing = from; $('card').hidden = $('scan').hidden = $('stranger').hidden = true; $('branch').hidden = !from; $('elsewhere').hidden = !!from && garden.nodes.length === 1; $('elsewhere').className = from ? 'small' : 'act go'; $('elsewhere').textContent = from ? 'Graft somewhere else' : 'Choose where to graft'; $('back').textContent = 'Not now'; $('meetSay').textContent = first ? 'This flower is for you. The small one is yours.' : garden.pending.sent ? 'A flower for you' : 'Their flower';
-  const el = flower(guest(), 'min(80vw,42dvh,420px)', 'Their flower'); minis = []; $('flower').replaceChildren(el);
-  $('yours').hidden = !from; if (from) $('yours').replaceChildren(flower(mine(from), '68px', 'Your flower'));
-  bloom(el, guest()); $('meeting').focus({ preventScroll: true });
-}
-function met(text, sent = false) {
-  const first = sent && garden.isNew;
-  const result = garden.full ? 'full' : garden.meet(decodeCard(text.slice(text.indexOf('#') + 1)), sent);
-  if (result === 'met') theirs(first); return result;
-}
-$('meet').onclick = () => { if (!caughtUp()) picture(shown); };
-$('stranger').onclick = () => { garden.meet(stranger()); theirs(); };
-$('branch').onclick = () => graft(sharing);
-$('elsewhere').onclick = () => home();
-$('back').onclick = () => { if (garden.pending) garden.leave(); if (sharing) open(sharing); else home(); };
-$('scan').onclick = () => {
-  screen('scanning'); $('scanSay').textContent = 'Point at their code';
-  stopCamera = startScanner($('video'), text => { const r = met(text); if (r === 'self') $('scanSay').textContent = "That's your own code"; else if (r === 'unknown') $('scanSay').textContent = "That's a different kind of code"; },
-    () => { $('scanSay').textContent = "The camera isn't available here. Open your phone's own camera app and point it at their code."; });
-};
-$('stop').onclick = () => share(sharing ?? newest());
-$('close').onclick = () => { home(); canvas.focus({ preventScroll: true }); };
-let sure; $('again').onclick = () => { if (!sure) { $('again').textContent = garden.trees.length > 1 ? 'Lose the whole orchard?' : 'Lose this tree?'; sure = setTimeout(() => { sure = null; $('again').textContent = 'Start over'; }, 3000); return; } clearTimeout(sure); sure = null; $('again').textContent = 'Start over'; garden.restart(); sharing = null; fresh = []; tree.reload(); begin(); };
-
-// ---- Other tabs: scanning with the phone's camera app opens a new one each time.
-function caughtUp() { if (!garden.sync()) return false; sharing = null; fresh = []; tree.reload(); if (garden.pending) theirs(); else home(); return true; }
-addEventListener('storage', caughtUp);
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (stopCamera) share(sharing ?? newest()); } else caughtUp(); });
+// ---- A flower arriving, as a link
+$('arrive').onclick = () => { if (caughtUp() || garden.full) return; garden.meet(stranger(), true); home(); };
 function arrive() {
   const text = location.hash.slice(1); if (!text) return false;
   history.replaceState(null, '', location.href.split('#')[0]);
-  const sent = text.startsWith('sent-'), r = met(sent ? text.slice(5) : text, sent); if (r !== 'met') home(r === 'self' ? "That's one of your own flowers" : r === 'full' ? undefined : sent ? "That link didn't work. Ask them to send it again." : "That code didn't work. Try scanning it again."); return true;
+  const sent = text.startsWith('sent-'), r = garden.full ? 'full' : garden.meet(decodeCard(sent ? text.slice(5) : text), sent);
+  home(r === 'self' ? "That's one of your own flowers" : r === 'unknown' ? "That link didn't work. Ask them to send it again." : undefined); return true;
 }
 addEventListener('hashchange', arrive);
+// Links can open in a new tab each time, so tabs keep up with each other.
+function caughtUp() { if (!garden.sync()) return false; focus = null; tree.reload(); home(); return true; }
+addEventListener('storage', caughtUp);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) caughtUp(); });
+let sure; $('again').onclick = () => { if (!sure) { $('again').textContent = garden.trees.length > 1 ? 'Lose the whole orchard?' : 'Lose this tree?'; sure = setTimeout(() => { sure = null; $('again').textContent = 'Start over'; }, 3000); return; } clearTimeout(sure); sure = null; $('again').textContent = 'Start over'; garden.restart(); settleIn(HELLO); };
+const HELLO = 'This flower is yours. Tap it.';
 
-// ---- Touch: tap a node, pinch to zoom, drag to look around
-const fingers = new Map(); let moved = 0;
+// ---- Touch: tap a flower, hold a branch, drag to look around, pinch to zoom. Pinching all the way out shows the orchard
+const fingers = new Map(); let moved = 0, holding = 0, squeeze = 1;
 const spot = e => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
-canvas.onpointerdown = e => { if (!fingers.size) moved = 0; canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, spot(e)); if (fingers.size > 1) moved = 99; };
+canvas.onpointerdown = e => {
+  keys = false;
+  if (!fingers.size) { moved = 0; squeeze = 1; } canvas.setPointerCapture(e.pointerId); const p = spot(e); fingers.set(e.pointerId, p); clearTimeout(holding); if (fingers.size > 1) { moved = 99; return; }
+  if (!shown && !garden.pending) holding = setTimeout(() => { const n = moved <= 8 && fingers.size === 1 && tree.near(p.x, p.y, garden.nodes); if (n && !caughtUp()) { moved = 99; consider(n); navigator.vibrate?.(12); } }, 480);
+};
 canvas.onpointermove = e => {
   const was = fingers.get(e.pointerId); if (!was) return; const now = spot(e), other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
-  if (other) { const mid = p => ({ x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 }), a = mid(was), b = mid(now), d = p => Math.hypot(p.x - other.x, p.y - other.y) || 1; tree.zoomBy(d(now) / d(was), b.x, b.y); tree.pan(b.x - a.x, b.y - a.y); }
-  else { moved += Math.hypot(now.x - was.x, now.y - was.y); if (moved > 8) { tree.pan(now.x - was.x, now.y - was.y); tree.brush(now.x, now.y, now.x - was.x); } }
+  if (other) {
+    const mid = p => ({ x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 }), a = mid(was), b = mid(now), d = p => Math.hypot(p.x - other.x, p.y - other.y) || 1, f = d(now) / d(was);
+    if (shown) { squeeze *= f; if (squeeze < .7) { fingers.clear(); home(); return; } }
+    else if (tree.zoomBy(f, b.x, b.y) <= 1) { squeeze *= f; if (squeeze < .7 && garden.trees.length > 1 && !garden.pending && !cutting) { fingers.clear(); orchard(); return; } } else squeeze = 1;
+    if (!shown) tree.pan(b.x - a.x, b.y - a.y);
+  } else { moved += Math.hypot(now.x - was.x, now.y - was.y); if (moved > 8 && !shown) { tree.pan(now.x - was.x, now.y - was.y); tree.brush(now.x, now.y, now.x - was.x); } }
   fingers.set(e.pointerId, now);
 };
-canvas.onpointerup = e => { if (!fingers.delete(e.pointerId) || fingers.size || moved > 8) return; const p = spot(e); const n = tree.near(p.x, p.y, garden.nodes); if (!n) return; if (cutting) consider(n); else open(n); };
-canvas.onpointercancel = e => fingers.delete(e.pointerId);
-canvas.addEventListener('wheel', e => { e.preventDefault(); const p = spot(e); tree.zoomBy(Math.exp(-e.deltaY * .002), p.x, p.y); }, { passive: false });
+canvas.onpointerup = e => { clearTimeout(holding); if (!fingers.delete(e.pointerId) || fingers.size || moved > 8) return; const p = spot(e), n = tree.near(p.x, p.y, garden.nodes); if (n && n !== shown) choose(n); else if (!n && shown) home(); };
+canvas.onpointercancel = e => { clearTimeout(holding); fingers.delete(e.pointerId); };
+canvas.oncontextmenu = e => e.preventDefault();
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (shown) return; const p = spot(e); tree.zoomBy(Math.exp(-e.deltaY * .002), p.x, p.y); }, { passive: false });
 canvas.onkeydown = e => {
-  if (/^Arrow/.test(e.key)) { const n = focus ?? garden.nodes[0], q = n.parent?.kids ?? [n], i = q.indexOf(n); focus = { ArrowUp: n.kids[0], ArrowDown: n.parent, ArrowLeft: q[i - 1], ArrowRight: q[i + 1] }[e.key] ?? n; e.preventDefault(); }
-  else if (e.key === 'Enter' || e.key === ' ') { const n = focus ?? garden.nodes[0]; if (cutting) consider(n); else open(n); e.preventDefault(); }
+  keys = true;
+  if (/^Arrow/.test(e.key)) { const n = focus ?? garden.nodes[0], q = n.parent?.kids ?? [n], i = q.indexOf(n); focus = { ArrowUp: n.kids[0], ArrowDown: n.parent, ArrowLeft: q[i - 1], ArrowRight: q[i + 1] }[e.key] ?? n; if (shown && shown !== focus) open(focus); e.preventDefault(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && !shown) { choose(focus ?? garden.nodes[0]); e.preventDefault(); }
+  else if (e.key === 'c' && !garden.pending) consider(focus ?? garden.nodes[0]);
 };
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('picture').hidden) $('unshare').click(); else if (!$('litter').hidden) $('unpick').click(); else if (shown) $('close').click(); else if (!$('scanning').hidden) $('stop').click(); else if (!$('meeting').hidden) $('back').click(); else if (!$('orchard').hidden) $('leave').click(); else if (cutting) home(); else if (garden.pending) $('drop').click(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('picture').hidden) $('unshare').click(); else if (!$('orchard').hidden) $('leave').click(); else if (shown) $('back').click(); else if (cutting) home(); else if (garden.pending) $('drop').click(); });
 
 // ---- Drawing
-const paint = (o, t, how) => { const w = Math.min(900, Math.max(40, Math.round(o.el.clientWidth * sharp))); if (o.el.width !== w) o.el.width = o.el.height = w; else if (calm.matches && o.done === o.g) return; draw(o.el, o.g, calm.matches ? 3 : t, how); o.done = o.g; };
-let last = 0, slow = 0, count = 0;
+const paint = (o, t) => { const w = Math.min(600, Math.max(40, Math.round(o.el.clientWidth * sharp))); if (o.el.width !== w) o.el.width = o.el.height = w; else if (calm.matches && o.done === o.g) return; draw(o.el, o.g, calm.matches ? 3 : t, 1); o.done = o.g; };
+let last = 0, count = 0;
 function frame(ms) {
-  requestAnimationFrame(frame); if (ms - last < 14) return;
-  const gap = ms - last, t = ms / 1000; last = ms; count++;
-  if (big) { // draw less if the phone can't keep up
-    slow = gap > 55 && gap < 500 ? slow + 1 : Math.max(0, slow - 1); if (slow > 20 && sharp > .8) { sharp *= .75; slow = 0; }
-    const a = Math.max(0, Math.min(1, (t - opened) / 1.1)); paint(big, t, calm.matches ? 1 : .15 + .85 * a * a * (3 - 2 * a));
+  requestAnimationFrame(frame); if (ms - last < 14) return; const t = ms / 1000; last = ms; count++;
+  minis.forEach((m, i) => { if (!m.done || (count + i) % 3 === 0) paint(m, t); });
+  if (PANELS.every(p => $(p).hidden)) {
+    const top = $('gift').hidden ? $('say').textContent ? $('say').offsetTop + $('say').offsetHeight + 10 : 60 : $('gift').offsetTop + $('gift').offsetHeight + 14;
+    tree.draw(t, { can: cutting ?? (garden.pending && garden.nodes), chosen: keys && !shown ? focus : null, low: cutting ? $('snip').offsetHeight + 34 : garden.pending ? 40 : 96, head: top, near: shown, sprouts: !$('sprouts').hidden });
   }
-  minis.forEach((m, i) => { if (!m.el.width || !m.done || (count + i) % 3 === 0) paint(m, t, 1); });
-  if (PANELS.every(p => $(p).hidden)) tree.draw(t, { can: cutting ?? (garden.pending && garden.nodes), chosen: focus, low: Math.max($('low').offsetHeight, $('snip').offsetHeight) + 56, head: $('say').textContent ? $('say').offsetTop + $('say').offsetHeight + 10 : 60 });
   if (plots.length) plots[count % plots.length].draw(t, PLOT);
 }
 addEventListener('resize', () => tree.resize());
-const begin = () => open(garden.nodes[0], 'This flower is yours');
 tree.resize();
 if (testing) {
   $('app').classList.add('testing');
-  const grow = size => { for (const b of $('sizes').children) b.setAttribute('aria-pressed', String(Number(b.textContent) === size)); garden.restart(); sharing = null; fresh = []; fill(garden, tree, size); tree.reload(); home(); };
-  $('again').hidden = true; $('sizes').hidden = false;
-  $('sizes').replaceChildren(...SIZES.map(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => grow(n); return b; })); grow(size);
-}
-if (!testing) tree.reload();
-if (!testing && !arrive()) { if (garden.pending) theirs(); else if (garden.isNew) begin(); else home(); }
+  const fillTo = size => { for (const b of $('sizes').children) b.setAttribute('aria-pressed', String(Number(b.textContent) === size)); garden.restart(); focus = null; fill(garden, tree, size); tree.reload(); home(); };
+  $('sizes').replaceChildren(...SIZES.map(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => fillTo(n); return b; })); fillTo(size);
+} else { tree.reload(); if (!arrive()) home(garden.isNew && !garden.pending ? HELLO : undefined); }
 requestAnimationFrame(frame);

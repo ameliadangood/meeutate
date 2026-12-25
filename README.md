@@ -8,7 +8,15 @@ It's an early experiment. An older version, with creatures instead of flowers, i
 
 ## Garden
 
-`web/garden/` is the current game: a branching tree of animated flowers, saved on the phone. Tap a flower to evolve it or share it. Alone, you pick one of three offspring, and can only make a branch longer. Scanning someone's code lets you graft onto any node, where each gene has a small chance of being swapped for theirs. Any flower can also be sent as a picture with a link, which lets someone far away graft it. Genes are everything a flower could be, and vitality is how much of that has unfolded: meeting people raises it, and quiet weeks slowly lower it. Each flower keeps the vitality it grew with, so the tree is a record. Once a week you can cut off a branch and plant it as a tree of its own, which starts an orchard. It runs at `/garden/` next to the creature test and shares its scanner and QR libraries.
+`web/garden/` is the current game: a branching tree of animated flowers, saved on the phone. Everything happens on the tree.
+
+- **Look closer:** tap a flower and the view moves in. Tap away, or pinch out, to go back.
+- **Grow:** once a day, three possible offspring sprout from the flower you're looking at. Pick one. Alone, you can only make a branch longer.
+- **Share:** one button sends whatever you're looking at. A flower goes as a picture with a link, a tree as a picture.
+- **Graft:** opening someone's link brings their flower to your tree. Tap any spot, and each gene there has a small chance of being swapped for theirs.
+- **Cut:** once a week, press and hold a branch to plant it as its own tree. Pinch all the way out to see the orchard.
+
+Genes are everything a flower could be, and vitality is how much of that has unfolded: other people's flowers raise it, and quiet weeks slowly lower it. Each flower keeps the vitality it grew with, so the tree is a record. It runs at `/garden/` next to the creature test.
 
 - `web/garden/genes.js`: a flower's genes, and how they change and mix
 - `web/garden/state.js`: what a phone remembers, the growing rules, and the code format
@@ -17,7 +25,7 @@ It's an early experiment. An older version, with creatures instead of flowers, i
 - `web/garden/tree.js`: lays out and draws the tree
 - `web/garden/garden.js`: the screens
 
-For testing, there's no limit on evolving or on meeting the same person, and there's a made-up stranger to try alone. `/garden/?test=50` (or 5, 10, 25, 100, 400) opens a made-up tree of that size without touching the saved one.
+Buttons that start with "Test:" skip the daily and weekly limits, or bring a made-up stranger's flower. Remove them before real use. `/garden/?test=50` (or 5, 10, 25, 100, 400) opens a made-up tree of that size without touching the saved one.
 
 ## Two-phone test
 

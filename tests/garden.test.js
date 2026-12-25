@@ -47,6 +47,13 @@ test('a tree of 50 hints that it is ready, but only when a cutting is allowed', 
   const a = openGarden(box()); while (a.nodes.length < 49) a.evolve(a.leaves()[0], 0); assert.equal(a.ready, false); a.evolve(a.leaves()[0], 0); assert.equal(a.ready, true); assert.ok(a.evolve(a.leaves()[0], 0), 'it can keep growing');
   a.cut(a.nodes[50]); a.visit(0); assert.equal(a.nodes.length, 50); assert.equal(a.ready, false);
 });
+test('alone, something grows once a day, across the whole orchard', () => {
+  const real = Date.now, s = box(), a = openGarden(s); try {
+    assert.equal(a.rested, true); a.evolve(a.nodes[0], 0); assert.equal(a.rested, false); assert.equal(openGarden(s).rested, false);
+    a.meet({ id: 'abcdefghij', g: random(), v: 1 }); a.branch(a.nodes[0], 0); const t = real(); Date.now = () => t + 864e5; const D = Date; globalThis.Date = class extends D { constructor(...x) { super(...(x.length ? x : [t + 864e5])); } static now() { return t + 864e5; } };
+    try { assert.equal(openGarden(s).rested, true); } finally { globalThis.Date = D; }
+  } finally { Date.now = real; }
+});
 test('a cutting takes a whole branch, once a week, and the old tree keeps the rest', () => {
   const s = box(), a = openGarden(s), root = a.nodes[0], one = a.evolve(root, -1.2), two = a.evolve(one, -.6), three = a.evolve(two, -.4);
   Object.assign(one, { x: 10, y: -40 }); Object.assign(two, { x: 40, y: -70 }); Object.assign(three, { x: 75, y: -90 });

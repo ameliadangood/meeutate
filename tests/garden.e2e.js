@@ -1,13 +1,12 @@
-// Two separate phones grow trees and meet by reading each other's code off the screen.
+// Separate phones grow trees and send each other flowers.
 // Needs Playwright with Chromium already installed. Pass a folder to save screenshots.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
-import { readFile, writeFile, mkdtemp } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright'), jsQR = require('jsqr'), { PNG } = require('pngjs');
+const { chromium } = require('playwright'), { PNG } = require('pngjs');
 const root = new URL('../web/', import.meta.url).pathname, shots = process.argv[2], TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const server = createServer(async (req, res) => {
   try { const path = normalize(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'), data = await readFile(join(root, path)); res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'text/plain' }).end(data); } catch { res.writeHead(404).end(); }
@@ -24,80 +23,65 @@ const open = async (context, url = base) => { const p = await context.newPage();
 const saved = p => p.evaluate(() => { const s = JSON.parse(localStorage.getItem('meeutate-garden-2')); return { ...s, nodes: s.trees[s.now] }; });
 const click = (p, name) => p.getByRole('button', { name, exact: true }).click();
 const shot = async (p, name) => { if (shots) await p.screenshot({ path: join(shots, `g-${name}.png`) }); };
-const fits = async p => assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('section:not([hidden])')].every(s => s.scrollHeight <= s.clientHeight + 1)), 'everything fits');
-const code = async p => PNG.sync.read(await p.locator('#card').screenshot());
-const read = png => { const f = jsQR(new Uint8ClampedArray(png.data), png.width, png.height); assert.ok(f, 'code should be readable'); return f.data; };
-// A flower is round, so its top and bottom halves are about as bright.
-const whole = async p => { const [a, b] = await p.locator('#big').evaluate(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, h = d.length / 2; let a = 0, b = 0; for (let i = 0; i < d.length; i += 4) { if (i < h) a += d[i + 3]; else b += d[i + 3]; } return [a, b]; }); assert.ok(a > 0 && b > a * .5 && a > b * .5, `the whole flower is drawn (${a}, ${b})`); };
+// Nothing runs off the screen, and no two controls overlap.
+const fits = async p => assert.deepEqual(await p.evaluate(() => {
+  const out = [], seen = [...document.querySelectorAll('main > button, .card, #say, #kin, #sizes, #brood button')].filter(e => e.getClientRects().length && getComputedStyle(e).display !== 'none').map(e => [e.id || e.textContent || e.firstChild?.ariaLabel, e.getBoundingClientRect()]);
+  if (document.documentElement.scrollWidth > innerWidth) out.push('too wide'); for (const x of document.querySelectorAll('section:not([hidden])')) if (x.scrollHeight > x.clientHeight + 1) out.push('scrolls');
+  seen.forEach(([a, r], i) => { if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${a} is off screen`); seen.slice(i + 1).forEach(([b, q]) => { if (r.left < q.right - 3 && q.left < r.right - 3 && r.top < q.bottom - 3 && q.top < r.bottom - 3) out.push(`${a} overlaps ${b}`); }); }); return out;
+}), []);
 const colorful = p => p.locator('#tree').evaluate(c => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 40) if (Math.max(d[i], d[i + 1], d[i + 2]) > 150) n++; return n; });
 
-const evolve = async (p, i = 0) => { await click(p, 'Evolve'); await p.locator('#brood button').nth(i).click(); await p.locator('#inside').waitFor(); };
-const inPerson = async p => { await click(p, 'Share'); await click(p, 'Meet in person'); };
-const reveal = p => p.getByText('Now let them scan yours').waitFor();
-async function meeting() {
-  const ben = await open(await phone('ben')); await ben.getByText('This flower is yours').waitFor(); await ben.waitForTimeout(1300); await fits(ben); await shot(ben, '1-start'); await whole(ben);
-  for (let i = 0; i < 4; i++) { if (i === 2) { await click(ben, 'Evolve'); await ben.waitForTimeout(700); await fits(ben); await shot(ben, '18-litter'); await click(ben, 'Back'); } await evolve(ben, i % 3); }
-  await ben.waitForTimeout(1300); await fits(ben); await shot(ben, '2-evolved');
-  await click(ben, 'Back to the tree'); await ben.waitForTimeout(3500); assert.ok(await colorful(ben) > 20, 'the tree is drawn'); await shot(ben, '3-tree');
-  await ben.locator('#tree').focus(); await ben.keyboard.press('ArrowUp'); await ben.keyboard.press('Enter'); await ben.waitForTimeout(900); assert.ok(!await ben.locator('#evolve').isVisible(), 'only the end of a branch evolves'); await fits(ben); await shot(ben, '4-ring');
-  await inPerson(ben); await ben.waitForTimeout(500); await fits(ben); await shot(ben, '5-share');
-  const link = read(await code(ben));
-  // Ana is new, and arrives by pointing their phone's own camera at Ben's code.
-  const phoneA = await phone('ana'), ana = await open(phoneA, link); await ana.getByText('Their flower', { exact: true }).waitFor(); assert.equal(new URL(ana.url()).hash, '');
-  const theirs = (await saved(ana)).pending.g; assert.equal(theirs, (await saved(ben)).nodes[1].g, 'the flower Ben chose to share'); await ana.waitForTimeout(1300); await fits(ana); await shot(ana, '6-theirs');
-  await ana.reload(); await click(ana, 'Graft onto yours'); await ana.getByText('Now let them scan yours').waitFor(); await ana.waitForTimeout(1300); await fits(ana); await shot(ana, '7-new');
-  const s = await saved(ana); assert.equal(s.nodes.length, 2); assert.equal(s.nodes[1].t, theirs); assert.equal(s.pending, null);
-  // A second tab on the same phone, choosing a spot on the tree this time.
-  const tab = await open(phoneA, link); await click(tab, 'Choose where to graft'); await tab.waitForTimeout(900); await shot(tab, '8-choose');
-  await tab.locator('#tree').focus(); await tab.keyboard.press('Enter'); await click(tab, 'Graft here'); await reveal(tab);
-  await ana.waitForTimeout(600); await ana.locator('#tree').focus(); await ana.keyboard.press('ArrowUp'); await ana.keyboard.press('Enter'); await evolve(ana); assert.deepEqual((await saved(ana)).nodes.map(n => n.p), [-1, 0, 0, 1], 'neither tab loses growth');
-  await ana.waitForTimeout(700); await click(ana, 'Back to the tree'); await click(ana, 'Start over'); await click(ana, 'Lose this tree?'); await ana.getByText('This flower is yours').waitFor(); assert.equal((await saved(ana)).nodes.length, 1);
-}
-async function camera() {
-  // A phone whose camera sees another phone's code.
-  const other = await open(await phone('other', { deviceScaleFactor: 2 })); await inPerson(other);
-  const png = await code(other), w = 960, h = 720, y = Buffer.alloc(w * h, 150); for (let j = 0; j < Math.min(png.height, h - 100); j++) for (let i = 0; i < png.width; i++) y[(j + 100) * w + i + 200] = png.data[(j * png.width + i) * 4];
-  const f = Buffer.concat([Buffer.from('FRAME\n'), y, Buffer.alloc(w * h / 2, 128)]), file = join(await mkdtemp(join(tmpdir(), 'garden-')), 'c.y4m'); await writeFile(file, Buffer.concat([Buffer.from(`YUV4MPEG2 W${w} H${h} F10:1 Ip A1:1 C420jpeg\n`), f, f]));
-  const p = await open(await phone('camera', { permissions: ['camera'], args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-video-capture=${file}`] }));
-  await inPerson(p); await click(p, 'Scan theirs'); await p.getByText('Their flower', { exact: true }).waitFor(); assert.equal((await saved(p)).pending.g, (await saved(other)).nodes[0].g);
-  await click(p, 'Not now'); await p.locator('#inside').waitFor(); assert.equal((await saved(p)).pending, null);
-  const no = await open(await phone('no camera')); await inPerson(no); await click(no, 'Scan theirs'); await no.getByText(/camera isn't available/).waitFor(); await fits(no); await click(no, 'Back'); await no.getByText('Let them scan yours').waitFor();
-}
-async function bigTree() {
-  // An older tree, then the smallest screen.
-  const context = await phone('big', { viewport: { width: 390, height: 760 }, reducedMotion: 'reduce' }), p = await open(context);
-  for (let k = 0; k < 7; k++) {
-    if (k) { await click(p, 'Back to the tree'); await p.locator('#tree').focus(); for (let i = 0; i < k % 4; i++) await p.keyboard.press('ArrowUp'); await p.keyboard.press('Enter'); }
-    await inPerson(p); await click(p, 'Test with a made-up stranger'); await click(p, 'Graft onto yours'); await reveal(p);
-    for (let i = 0; i < 2; i++) await evolve(p, i);
-  }
-  assert.equal((await saved(p)).nodes.length, 22); await click(p, 'Back to the tree'); await p.waitForTimeout(2500); await shot(p, '9-big');
-  // Take a cutting, visit the orchard, and go back to the first tree.
-  const pick = async up => { await p.locator('#tree').focus(); for (let i = 0; i < up; i++) await p.keyboard.press('ArrowUp'); await p.keyboard.press('Enter'); };
-  await pick(0); assert.ok(!await p.locator('#cutting').isVisible(), "the first flower can't be cut"); await click(p, 'Back to the tree');
-  await pick(2); await click(p, 'Take a cutting'); await p.getByText('Plant this branch as its own tree?').waitFor(); await p.waitForTimeout(500); await shot(p, '13-cutting'); await click(p, 'Not now'); assert.equal((await saved(p)).trees.length, 1);
-  await pick(2); await click(p, 'Take a cutting'); await click(p, 'Cut and plant'); await p.getByText('Your cutting has taken root').waitFor(); await p.waitForTimeout(700); await shot(p, '14-planted');
-  let o = await saved(p); assert.equal(o.trees.length, 2); assert.equal(o.trees[0].length + o.trees[1].length, 22);
-  await pick(0); await p.waitForTimeout(300); await shot(p, '15-stock'); await click(p, 'Back to the tree');
-  await pick(1); await click(p, 'Take a cutting'); await p.getByText('You can take your next cutting in 7 days').waitFor(); await click(p, 'Test: cut anyway'); await p.getByText('Your cutting has taken root').waitFor(); assert.equal((await saved(p)).trees.length, 3);
-  await click(p, 'Orchard'); await p.waitForTimeout(500); await fits(p); await shot(p, '16-orchard'); await p.getByRole('button', { name: /^Tree 1,/ }).click(); await p.waitForTimeout(500); o = await saved(p); assert.equal(o.now, 0); await shot(p, '17-first'); const whole22 = o.trees.flat().length;
-  await p.setViewportSize({ width: 320, height: 568 }); await p.locator('#tree').focus(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await fits(p); await inPerson(p); await p.waitForTimeout(300); await fits(p); await shot(p, '10-small');
-  await click(p, 'Test with a made-up stranger'); await p.waitForTimeout(300); await fits(p); await shot(p, '11-small-theirs'); await click(p, 'Not now');
-  await p.reload(); await p.waitForTimeout(800); assert.equal((await saved(p)).trees.flat().length, whole22);
+const DAY = 864e5, later = (p, days) => p.evaluate(ms => { const D = Date, now = D.now; window.Date = class extends D { constructor(...x) { super(...(x.length ? x : [now() + ms])); } static now() { return now() + ms; } }; }, days * DAY);
+const key = async (p, ...keys) => { await p.locator('#tree').focus(); for (const k of keys) await p.keyboard.press(k); }, up = n => Array(n).fill('ArrowUp');
+const sprouts = p => p.locator('#brood button'), pickOne = async (p, i = 0) => { const n = (await saved(p)).nodes.length; await sprouts(p).nth(i).click(); assert.equal((await saved(p)).nodes.length, n + 1); };
+// Where a flower is on screen, found by its brightness.
+const flowerAt = p => p.evaluate(() => { const c = document.querySelector('#tree'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height), k = c.width / c.clientWidth; let x = 0, y = 0, n = 0; for (let i = 0; i < d.data.length; i += 4) if (Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) > 190) { x += i / 4 % c.width; y += Math.floor(i / 4 / c.width); n++; } return [x / n / k, y / n / k]; });
+async function growing() {
+  const c = await phone('ben'), p = await open(c); await p.getByText('This flower is yours. Tap it.').waitFor(); await p.waitForTimeout(700); await fits(p); await shot(p, '1-start'); assert.ok(await colorful(p) > 20);
+  await p.touchscreen.tap(...await flowerAt(p)); await sprouts(p).nth(2).waitFor(); assert.equal(await sprouts(p).count(), 3); await p.waitForTimeout(3000); await fits(p); await shot(p, '2-sprouts');
+  const three = (await saved(p)).nodes[0].b; await p.touchscreen.tap(20, 400); await p.getByRole('button', { name: 'Share tree' }).waitFor(); await p.waitForTimeout(1500); await p.touchscreen.tap(...await flowerAt(p)); await sprouts(p).nth(2).waitFor(); assert.deepEqual((await saved(p)).nodes[0].b, three, 'looking again shows the same three');
+  await p.waitForTimeout(1200); await pickOne(p, 2); assert.equal((await saved(p)).nodes[1].g, three[2]); await p.waitForTimeout(2500); await fits(p); await shot(p, '3-tree');
+  // Once a day: the usual close-up is just the flower.
+  await key(p, 'ArrowUp', 'Enter'); await p.getByRole('button', { name: 'Share flower' }).waitFor(); assert.equal(await sprouts(p).count() && await p.locator('#sprouts').isVisible(), false); await p.waitForTimeout(2500); await fits(p); await shot(p, '4-usual');
+  await p.reload(); await key(p, 'ArrowUp', 'Enter'); assert.equal(await p.locator('#sprouts').isVisible(), false, 'reloading does not help'); await click(p, 'Test: grow again today'); await sprouts(p).nth(2).waitFor(); await click(p, 'Back');
+  await later(p, 1); await key(p, 'Enter'); await sprouts(p).nth(2).waitFor(); await pickOne(p); await key(p, 'ArrowDown', 'Enter'); assert.equal(await p.locator('#sprouts').isVisible(), false, 'only the end of a branch grows'); assert.equal(await p.locator('#regrow').isVisible(), false);
+  await p.keyboard.press('Escape'); await click(p, 'Start over'); await click(p, 'Lose this tree?'); await p.getByText('This flower is yours. Tap it.').waitFor(); assert.equal((await saved(p)).nodes.length, 1);
 }
 async function sending() {
   // Sending a flower as a link, from one phone to a new one and back again.
   const share = c => c.addInitScript(() => { navigator.canShare = () => true; navigator.share = async d => { window.sent = { text: d.text, files: await Promise.all((d.files ?? []).map(async f => { const i = await createImageBitmap(f); return [f.name, f.type, i.width, i.height, f.size]; })) }; }; });
-  const send = async p => { await p.locator('#photo[src]').waitFor(); await click(p, 'Send'); await p.waitForFunction(() => window.sent); const s = await p.evaluate(() => { const s = window.sent; window.sent = null; return s; }); assert.deepEqual(s.files[0].slice(1, 4), ['image/jpeg', 1080, 1350]); assert.ok(s.files[0][4] > 25000, 'the picture has something in it'); return s; };
-  const a = await phone('sender', { permissions: ['clipboard-read', 'clipboard-write'] }), b = await phone('friend'); await share(a); await share(b);
-  const p = await open(a); for (let i = 0; i < 3; i++) await evolve(p, i); await click(p, 'Share'); const one = await send(p), link = one.text.split(': ')[1]; assert.equal(one.files[0][0], 'flower.jpg'); await fits(p); await shot(p, '20-send');
-  await click(p, 'Copy link'); await p.getByText('Copied').waitFor(); assert.equal(await p.evaluate(() => navigator.clipboard.readText()), link);
-  const q = await open(b, link); await q.getByText('This flower is for you').waitFor(); await q.waitForTimeout(1200); await fits(q); await shot(q, '21-for-you'); assert.equal((await saved(q)).pending.g, (await saved(p)).nodes[3].g);
-  await click(q, 'Graft onto yours'); await q.getByText('Share it to show them what it became').waitFor(); await q.waitForTimeout(1200); await fits(q); await shot(q, '22-became');
-  await click(q, 'Share'); const back = (await send(q)).text.split(': ')[1], tab = await open(a, back); await tab.getByText('A flower for you').waitFor(); await click(tab, 'Not now');
-  await click(q, 'Back'); await click(q, 'Back to the tree'); await click(q, 'Share tree'); const tree = await send(q); assert.equal(tree.files[0][0], 'tree.jpg'); assert.ok(!tree.text.includes('#')); assert.ok(!await q.locator('#inPerson').isVisible());
+  const send = async (p, name) => { await click(p, name); await p.waitForFunction(() => window.sent); const s = await p.evaluate(() => { const s = window.sent; window.sent = null; return s; }); assert.deepEqual(s.files[0].slice(1, 4), ['image/jpeg', 1080, 1350]); assert.ok(s.files[0][4] > 25000, 'the picture has something in it'); return s; };
+  const a = await phone('sender'), b = await phone('friend'); await share(a); await share(b);
+  const p = await open(a); await key(p, 'Enter'); await pickOne(p, 1); await key(p, 'ArrowUp', 'Enter'); const one = await send(p, 'Share flower'), link = one.text.split(': ')[1]; assert.equal(one.files[0][0], 'flower.jpg');
+  const q = await open(b, link); await q.getByText('This flower is for you. Tap yours to graft it on.').waitFor(); assert.equal(new URL(q.url()).hash, ''); await q.waitForTimeout(900); await fits(q); await shot(q, '5-for-you'); assert.equal((await saved(q)).pending.g, (await saved(p)).nodes[1].g);
+  await q.reload(); await q.getByText('This flower is for you').waitFor(); await q.waitForTimeout(900); await q.touchscreen.tap(...await flowerAt(q).then(([x, y]) => [x, Math.max(y, 260)])); await q.getByText('Share it to show them what it became').waitFor(); await q.waitForTimeout(3000); await fits(q); await shot(q, '6-became');
+  const s = await saved(q); assert.equal(s.nodes.length, 2); assert.equal(s.nodes[1].t, (await saved(p)).nodes[1].g); assert.equal(s.pending, null);
+  const back = (await send(q, 'Share flower')).text.split(': ')[1], tab = await open(a, back); await tab.getByText('Tap where you want to graft it').waitFor(); await p.getByText('Tap where you want to graft it').waitFor(); await click(tab, 'Not now'); await p.getByRole('button', { name: 'Share tree' }).waitFor(); // tabs keep up with each other
+  await click(q, 'Back'); const tree = await send(q, 'Share tree'); assert.equal(tree.files[0][0], 'tree.jpg'); assert.ok(!tree.text.includes('#'));
   const own = await open(b, back); await own.getByText("That's one of your own flowers").waitFor(); const bad = await open(b, link.slice(0, -4)); await bad.getByText("That link didn't work").waitFor();
-  const t = await phone('tree picture', { viewport: { width: 320, height: 568 } }), u = await t.newPage(); await u.goto(base + '?test=25'); await u.waitForTimeout(500); await u.evaluate(() => document.querySelector('#showTree').click()); await u.locator('#photo[src]').waitFor(); await u.waitForTimeout(300); await fits(u); await shot(u, '23-tree-picture');
+  const old = await open(b, link.replace('#sent-', '#')); await old.getByText('Tap where you want to graft it').waitFor(); await click(old, 'Not now');
+  // Without a share menu there's a picture and a link to copy.
+  const d = await phone('computer', { viewport: { width: 320, height: 568 }, permissions: ['clipboard-read', 'clipboard-write'] }); await d.addInitScript(() => { Object.defineProperty(navigator, 'share', { value: undefined }); }); const u = await open(d); await key(u, 'Enter'); await click(u, 'Share flower'); await u.locator('#photo[src]').waitFor(); await u.waitForTimeout(300); await fits(u); await shot(u, '7-no-menu'); await click(u, 'Copy link'); await u.getByText('Copied').waitFor(); assert.match(await u.evaluate(() => navigator.clipboard.readText()), /#sent-f2/); await click(u, 'Back'); await click(u, 'Back');
+}
+async function bigTree() {
+  const down = Array(24).fill('ArrowDown');
+  const p = await open(await phone('big', { viewport: { width: 390, height: 760 }, reducedMotion: 'reduce' }));
+  for (let k = 0; k < 7; k++) {
+    await click(p, 'Test: get a flower'); await key(p, ...down, ...up(k % 4), 'Enter'); await p.getByText('Share it to show them what it became').waitFor(); await click(p, 'Back');
+    for (let i = 0; i < 2; i++) { await key(p, 'ArrowUp', 'Enter'); if (await p.locator('#regrow').isVisible()) await click(p, 'Test: grow again today'); if (await p.locator('#sprouts').isVisible()) await pickOne(p, i); else await click(p, 'Back'); }
+  }
+  const total = (await saved(p)).nodes.length; assert.ok(total >= 12, `${total} grown`); await p.waitForTimeout(500); await shot(p, '8-big');
+  // Hold a branch to light it up, then plant it.
+  await key(p, ...down, 'c'); await p.getByText("A tree's first flower can't be cut").waitFor();
+  await p.reload(); await p.waitForTimeout(900); const [x, y] = await p.evaluate(async () => { const { openGarden } = await import('./state.js'), { makeTree } = await import('./tree.js'), g = openGarden(localStorage), c = document.querySelector('#tree'), k = document.createElement('canvas'), T = makeTree(k, () => g.nodes); T.resize(c.clientWidth, c.clientHeight, 1); T.reload(); const say = document.querySelector('#say'); T.draw(1, { low: 96, head: say.textContent ? say.offsetTop + say.offsetHeight + 10 : 60 }); const q = T.at(g.leaves()[0]); return [q.x, q.y]; });
+  const t = await p.context().newCDPSession(p), touch = (type, ...pts) => t.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  await touch('touchStart', [x, y]); await p.waitForTimeout(650); await touch('touchEnd'); await p.getByText('Plant this branch as its own tree?').waitFor(); await p.waitForTimeout(300); await fits(p); await shot(p, '9-cutting'); await click(p, 'Not now'); assert.equal((await saved(p)).trees.length, 1);
+  await key(p, ...up(2), 'c'); await click(p, 'Cut and plant'); await p.getByText('Your cutting has taken root').waitFor(); await p.waitForTimeout(500); await fits(p); await shot(p, '10-planted'); let o = await saved(p); assert.equal(o.trees.length, 2); assert.equal(o.trees.flat().length, total);
+  if (o.nodes.length > 1) { await key(p, 'ArrowUp', 'c'); await p.getByText('You can take your next cutting in 7 days').waitFor(); await click(p, 'Not now'); }
+  // Pinch all the way out to see the orchard.
+  await touch('touchStart', [60, 300], [330, 300]); for (const d of [20, 40, 60, 80]) await touch('touchMove', [60 + d, 300], [330 - d, 300]); await touch('touchEnd'); await p.locator('#orchard').waitFor(); await p.waitForTimeout(400); await fits(p); await shot(p, '11-orchard');
+  await p.getByRole('button', { name: /^Tree 1,/ }).click(); assert.equal((await saved(p)).now, 0); await p.setViewportSize({ width: 320, height: 568 }); await p.waitForTimeout(400); await fits(p); await key(p, 'ArrowUp', 'Enter'); await p.waitForTimeout(300); await fits(p); await click(p, 'Back'); await click(p, 'Test: get a flower'); await p.waitForTimeout(300); await fits(p); await shot(p, '12-small');
+  await p.reload(); await p.waitForTimeout(500); assert.equal((await saved(p)).trees.flat().length, total);
 }
 async function gentle() {
   // Opening the tree, or coming back to it, shouldn't jolt it. Frames are stepped by hand, so this doesn't depend on speed.
@@ -117,20 +101,13 @@ async function gentle() {
 }
 async function sizes() {
   const c = await phone('sizes'), own = await open(c), before = await own.evaluate(() => localStorage.getItem('meeutate-garden-2')), p = await c.newPage();
-  for (const n of [50, 400]) {
-    const t = Date.now(); await p.goto(base + '?test=' + n); await p.locator('#sizes [aria-pressed=true]').waitFor(); console.log(`a made-up tree of ${n} was ready in ${Date.now() - t} ms`); await p.waitForTimeout(1200); await shot(p, 'size' + n);
-  }
-  await click(p, '50'); await p.getByText('This tree is ready for a cutting').waitFor(); for (const k of [5, 10, 25]) { await click(p, String(k)); await p.waitForTimeout(900); await shot(p, 'size' + k); }
-  await click(p, '100'); await p.waitForTimeout(1500); await shot(p, 'size100');
-  await p.locator('#tree').focus(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('Enter'); await inPerson(p); assert.ok(read(await code(p)).startsWith(base + '#f2'), 'codes lead to the real garden');
-  await click(p, 'Back'); await click(p, 'Take a cutting'); await click(p, 'Cut and plant'); await p.getByText('Your cutting has taken root').waitFor(); await click(p, 'Orchard'); await fits(p);
+  for (const n of [50, 400]) { const t = Date.now(); await p.goto(base + '?test=' + n); await p.locator('#sizes [aria-pressed=true]').waitFor(); console.log(`a made-up tree of ${n} was ready in ${Date.now() - t} ms`); await p.waitForTimeout(1000); await shot(p, 'size' + n); }
+  await click(p, '50'); await p.getByText('Ready for a cutting').waitFor(); await p.waitForTimeout(500); await fits(p); await key(p, ...up(4), 'Enter'); await p.waitForTimeout(3000); await fits(p); await shot(p, '13-ring');
   assert.equal(await p.evaluate(() => localStorage.getItem('meeutate-garden-2')), before, 'the real garden is untouched');
 }
 async function plain() {
   const c = await phone('plain', { reducedMotion: 'reduce' }); await c.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (k, ...a) { return k === 'webgl' ? null : get.call(this, k, ...a); }; });
-  const p = await open(c); await evolve(p); await p.waitForTimeout(400); await click(p, 'Back to the tree'); await p.waitForTimeout(400); assert.ok(await colorful(p) > 20, 'simple flowers are drawn'); await shot(p, '12-plain');
-  await p.touchscreen.tap(...await p.evaluate(() => { const c = document.querySelector('#tree'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height), k = c.width / c.clientWidth; let x = 0, y = 0, n = 0; for (let i = 0; i < d.data.length; i += 4) if (Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) > 190) { x += i / 4 % c.width; y += Math.floor(i / 4 / c.width); n++; } return [x / n / k, y / n / k]; }));
-  await p.locator('#inside').waitFor(); await inPerson(p); await p.getByText('Let them scan yours').waitFor();
+  const p = await open(c); await p.waitForTimeout(300); await p.touchscreen.tap(...await flowerAt(p)); await sprouts(p).nth(2).waitFor(); await pickOne(p); await p.waitForTimeout(300); assert.ok(await colorful(p) > 20, 'simple flowers are drawn'); await shot(p, '14-plain');
 }
-try { await Promise.all([meeting(), camera(), bigTree(), plain(), gentle(), sizes(), sending()]); assert.deepEqual(errors, []); console.log('garden: all checks passed'); }
+try { await Promise.all([growing(), sending(), bigTree(), plain(), gentle(), sizes()]); assert.deepEqual(errors, []); console.log('garden: all checks passed'); }
 catch (e) { console.error(e, errors); process.exitCode = 1; } finally { await Promise.all(browsers.map(b => b.close())); server.close(); }
