@@ -1,0 +1,55 @@
+:root{color-scheme:dark;--mine:24dvh}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:#080b1a;overflow:hidden}
+body{color:#e8ecf6;font:16px/1.4 system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+main{position:relative;height:100vh;height:100dvh;max-width:620px;margin:auto;overflow:hidden}
+#tree{position:absolute;inset:0;width:100%;height:100%;outline:0;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.4;cursor:default}
+.small{border:0;background:none;color:#aeb8d6;min-height:44px;font-size:15px;padding:0 10px}
+#again{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px}
+#toOrchard{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px}
+#sizes,#blooms{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px;display:flex}
+#blooms{margin-top:46px}
+.testing #say{margin-top:48px}
+#sizes button,#blooms button{border:0;background:none;padding:0;min-width:44px;min-height:44px;display:grid;place-items:center;color:#aeb8d6;border-radius:22px}
+#sizes [aria-pressed=true],#blooms [aria-pressed=true]{background:#e8ecf6;color:#0a0e20}
+#snip{flex-direction:column;gap:12px;padding:14px;text-align:center}
+.pair{display:flex;justify-content:center;gap:4px}
+#orchard{justify-content:flex-start}
+#plots{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;width:100%;margin:auto 0}
+#plots button{border:1px solid #2a3358;border-radius:24px;background:none;padding:0;overflow:hidden}
+#plots [aria-current]{border-color:#8c99cc}
+#plots canvas{width:100%;height:min(30dvh,230px)}
+#brood{display:flex;justify-content:center;gap:4px;padding-top:12px}
+#brood button{border:0;background:none;padding:0;border-radius:50%}
+#bud{width:min(70vw,34dvh,320px);height:min(70vw,34dvh,320px);flex:none}
+.soft{color:#aeb8d6;font-size:16px}
+#question{font-size:26px;line-height:1.25;min-height:2.5em;max-width:16em;display:grid;place-items:center}
+#reveal{position:relative;overflow:hidden;min-width:220px}#reveal span{position:relative}
+#reveal:disabled{opacity:1;background:#121834;color:#aeb8d6;border-color:#4a5684}
+#reveal:disabled::before{content:"";position:absolute;inset:0;background:#33407a;transform-origin:left;animation:fill var(--talk) linear var(--passed) both}
+@keyframes fill{from{transform:scaleX(0)}}
+#say{position:absolute;top:calc(max(8px,env(safe-area-inset-top)) + 48px);left:20px;right:20px;margin:0;text-align:center;font-size:18px;pointer-events:none;text-wrap:balance}
+.low{position:absolute;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));max-width:420px;margin:auto;display:flex;align-items:center;gap:12px;background:#10162eee;border:1px solid #38426a;border-radius:24px;padding:10px 12px}
+.low p{margin:0;flex:1;text-wrap:balance}.low .small{flex:none}
+.acts{display:flex;gap:10px;width:100%;max-width:420px;justify-content:center}.acts .act{flex:1;max-width:220px}
+#insideSay{min-height:25px}
+.act{min-height:50px;border-radius:25px;border:1px solid #4a5684;background:#121834;padding:8px 14px}
+.go{background:#e8ecf6;color:#0a0e20;border-color:#e8ecf6;font-weight:600}
+section{position:absolute;inset:0;background:linear-gradient(#070a18,#101a38 60%,#080b1a);display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:12px;padding:max(16px,env(safe-area-inset-top)) 16px max(20px,env(safe-area-inset-bottom));overflow:auto}
+section p{margin:0;font-size:18px;text-align:center;text-wrap:balance}
+canvas{display:block}
+#big{width:min(88vw,42dvh,420px);height:min(88vw,42dvh,420px);flex:none}
+.line{display:flex;gap:10px;align-items:center;justify-content:center;min-height:64px;flex:none}
+.line button{border:0;background:none;padding:0;border-radius:50%}
+.theirs{border-radius:50%;box-shadow:0 0 0 1.5px #e8ecf6aa}
+.stem{width:2px;height:12px;background:#5a6796;flex:none}
+#card{background:#fff;border-radius:22px;padding:4px;width:min(66vw,36dvh,300px);flex:none}
+#card svg{display:block;width:100%}
+#meeting .act{min-width:220px}
+video{width:min(88vw,60dvh,440px);aspect-ratio:1;object-fit:cover;border-radius:28px;background:#0c1128}
+@media (max-height:640px){:root{--mine:15dvh}section{gap:6px;padding-top:10px;padding-bottom:10px}#card{width:min(62vw,33dvh)}#big{width:34dvh;height:34dvh}}
+section{outline:0}
+:focus-visible{outline:2px solid #ffd9a0;outline-offset:2px}
