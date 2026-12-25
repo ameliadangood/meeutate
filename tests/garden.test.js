@@ -1,17 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { random, starter, mutate, mix, shows, encode, decode, express, folds, litter, PARTS } from '../web/garden/genes.js';
+import { random, starter, mutate, mix, shows, encode, decode, express, folds, litter, PARTS, CROSS } from '../web/garden/genes.js';
 import { openGarden, encodeCard, decodeCard, fade, branchOf, KEY, OLD, MOST } from '../web/garden/state.js';
 const box = (start = {}) => { const d = { ...start }; return { d, getItem: k => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }; };
 
 test('flowers survive being written down and read back', () => {
   for (let i = 0; i < 3000; i++) { const a = random(), b = random(); for (const g of [a, starter(), mutate(a), mix(a, b)]) { assert.deepEqual(decode(encode(g)), g); assert.ok(Object.values(g).every(v => v >= 0 && v < 1)); assert.ok(shows(g).filter(Boolean).length <= 3); } }
 });
-test('a graft is still your flower: main part, main color, and theirs as the accent', () => {
-  for (let i = 0; i < 3000; i++) { const a = random(), b = random(), g = mix(a, b), own = shows(a).indexOf(1); assert.equal(shows(g).indexOf(1), own); assert.equal(g.hue, a.hue); if (shows(b).indexOf(1) !== own) assert.equal(g.fold, a.fold); assert.notEqual(encode(g), encode(a)); }
-});
-test('their strongest part always comes across', () => {
-  for (let i = 0; i < 3000; i++) { const a = random(), b = random(), k = shows(b).indexOf(1); assert.ok(shows(mix(a, b))[k] > 0, PARTS[k]); }
+test('a graft swaps each gene with a small chance, and always at least one', () => {
+  let swapped = 0; const N = 5000, big = { any: 0 };
+  for (let i = 0; i < N; i++) { const a = random(), b = random(), g = mix(a, b), keys = Object.keys(a), n = keys.filter(k => g[k] !== a[k]); assert.ok(n.length >= 1); for (const k of n) assert.equal(g[k], b[k]); swapped += n.length / keys.length; if (g.hue === b.hue) big.any++; }
+  assert.ok(swapped / N > .12 && swapped / N < .19, `about ${CROSS}: ${swapped / N}`); assert.ok(big.any > N * .1 && big.any < N * .22, 'even the main color can cross');
 });
 test('vitality unfolds a flower: plain at first, more of it with every step', () => {
   for (let i = 0; i < 1000; i++) {

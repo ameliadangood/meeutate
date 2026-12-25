@@ -42,17 +42,13 @@ export function mutate(g, v = 1, first = any(plain(v))) {
 }
 // Three to choose from, each changed in a different way.
 export const litter = (g, v) => plain(v).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, k]) => mutate(g, v, k));
-// With someone: still your flower, with something of theirs grafted in.
-// You keep your main part, main color and symmetry. Their most striking part joins in behind yours, and their color becomes the accent.
-export function mix(mine, theirs) {
-  const n = { ...mine }, own = PARTS[shows(mine).indexOf(1)], gift = PARTS[shows(theirs).indexOf(1)], step = 1 / STEPS;
-  if (gift === own) for (const k of any([['fold'], ['layers', 'depth', 'sharp'], ['twist', 'wobble', 'core', 'dense']])) n[k] = theirs[k]; // already alike, so something else comes across
-  else {
-    n[own] = Math.max(n[own], .1); for (const k of PARTS) if (k !== own) n[k] = Math.min(n[k], n[own] - 3 * step);
-    n[gift] = Math.min(n[own] - 2 * step, Math.max(n[own] - .12, .01, ...PARTS.filter(k => k !== own && k !== gift).map(k => n[k] + step))); // ahead of everything but your main part
-  }
-  if (gift !== own && shows(mine)[PARTS.indexOf(gift)]) for (const k of ['layers', 'depth', 'sharp', 'twist', 'core']) n[k] = theirs[k]; // you had that part already, so some of their shape comes too
-  const away = ((theirs.hue - mine.hue) % 1 + 1.5) % 1 - .5; n.spread = clamp(.5 + away / .75, .02, .98);
+// With someone: each of your genes has a small chance of being swapped for theirs.
+// Most grafts stay close to yours. Now and then one lands on something big, like the main part or the color.
+export const CROSS = .15;
+export function mix(mine, theirs, chance = CROSS) {
+  const n = { ...mine }, differ = GENES.filter(k => theirs[k] !== mine[k]); let swapped = 0;
+  for (const k of differ) if (Math.random() < chance) { n[k] = theirs[k]; swapped++; }
+  if (!swapped && differ.length) { const k = any(differ); n[k] = theirs[k]; } // something always comes across
   return tidy(n);
 }
 function hsl(h, s, l) { h = ((h % 1) + 1) % 1 * 12; const a = s * Math.min(l, 1 - l); return [0, 8, 4].map(n => { const k = (n + h) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }); }
