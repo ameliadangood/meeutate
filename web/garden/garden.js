@@ -20,7 +20,7 @@ const PANELS = ['picture', 'orchard'];
 function clear(panel) {
   minis = []; plots = []; shown = cutting = parcel = null; say('');
   for (const p of PANELS) $(p).hidden = p !== panel;
-  for (const id of ['sprouts', 'kin', 'back', 'regrow', 'gift', 'snip', 'share', 'again', 'toOrchard', 'arrive', 'sizes']) $(id).hidden = true;
+  for (const id of ['sprouts', 'kin', 'back', 'regrow', 'gift', 'snip', 'share', 'again', 'toOrchard', 'arrive', 'sizes', 'copyLink']) $(id).hidden = true;
   canvas.inert = !!panel;
 }
 // The whole tree. With someone's flower in hand, it asks where to graft it.
@@ -32,7 +32,7 @@ function home(text) {
 }
 // Close up on one flower. If nothing has grown today, three possibilities sprout from it.
 function open(n, text = '', anyway = false) {
-  clear(); shown = focus = n; $('back').hidden = $('share').hidden = false; $('share').textContent = 'Share flower'; say(text);
+  clear(); shown = focus = n; $('back').hidden = $('share').hidden = $('copyLink').hidden = false; $('copyLink').textContent = 'Copy link'; $('share').textContent = 'Share flower'; say(text);
   const can = !n.kids.length && !garden.full && !text;
   if (can && (garden.rested || anyway)) {
     $('sprouts').hidden = false;
@@ -75,9 +75,9 @@ const PLOT = { low: 18, head: 14, bare: true };
 $('toOrchard').onclick = orchard; $('leave').onclick = () => home();
 
 // ---- Sharing whatever you're looking at: a flower comes with a link that grafts it, a tree is just a picture
-const here = () => location.origin + location.pathname;
+const here = () => location.origin + location.pathname, linkTo = n => (n ? `${here()}#sent-${garden.card(n)}` : here());
 $('share').onclick = async () => {
-  if (caughtUp()) return; const n = shown, link = n ? `${here()}#sent-${garden.card(n)}` : here(), text = `${n ? 'Graft this flower onto your tree' : 'My tree so far'}: ${link}`;
+  if (caughtUp()) return; const n = shown, link = linkTo(n), text = `${n ? 'Graft this flower onto your tree' : 'My tree so far'}: ${link}`;
   $('share').disabled = true; let blob = null; try { blob = await (n ? flowerPicture(n) : treePicture(garden.nodes)); } catch { /* the link still works */ } $('share').disabled = false;
   if (!navigator.share) return preview(n, link, blob);
   const files = blob && [new File([blob], n ? 'flower.jpg' : 'tree.jpg', { type: blob.type })], all = files && { files, text };
@@ -88,7 +88,9 @@ function preview(n, link, blob) {
   clear('picture'); parcel = { n, link }; const old = $('photo').dataset.url; if (old) URL.revokeObjectURL(old);
   $('photo').hidden = !blob; if (blob) $('photo').src = $('photo').dataset.url = URL.createObjectURL(blob); $('photo').alt = n ? 'Your flower' : 'Your tree'; $('copy').textContent = 'Copy link'; $('picture').focus({ preventScroll: true });
 }
-$('copy').onclick = async () => { let ok = true; try { await navigator.clipboard.writeText(parcel.link); } catch { ok = false; } $('copy').textContent = ok ? 'Copied' : "Couldn't copy the link"; };
+async function copy(button, link) { let ok = true; try { await navigator.clipboard.writeText(link); } catch { ok = false; } button.textContent = ok ? 'Copied' : "Couldn't copy"; }
+$('copy').onclick = () => copy($('copy'), parcel.link);
+$('copyLink').onclick = () => copy($('copyLink'), linkTo(shown)); // some apps keep only the picture when you share
 $('unshare').onclick = () => { const { n } = parcel; if (n) open(n); else home(); };
 
 // ---- A flower arriving, as a link

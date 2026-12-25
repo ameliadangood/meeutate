@@ -14,6 +14,7 @@ button:disabled{opacity:.6;cursor:default}
 #again,#sizes{position:absolute;top:var(--top);right:8px}
 #back,#toOrchard{position:absolute;top:var(--top);left:8px}
 #share{position:absolute;bottom:calc(var(--foot) + 10px);left:50%;transform:translateX(-50%);min-width:160px}
+#copyLink{position:absolute;bottom:calc(var(--foot) + 13px);left:calc(50% + 84px);width:76px;padding:0 4px;line-height:1.2}
 #regrow{position:absolute;bottom:calc(var(--foot) + 64px);left:50%;transform:translateX(-50%);white-space:nowrap}
 #arrive{position:absolute;bottom:calc(var(--foot) - 14px);right:4px;font-size:13px;width:74px;padding:0 4px;line-height:1.25}
 #sizes{display:flex}
