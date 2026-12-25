@@ -108,11 +108,11 @@ let sure; $('again').onclick = () => { if (!sure) { $('again').textContent = gar
 const HELLO = 'This flower is yours. Tap it.';
 
 // ---- Touch: tap a flower, hold a branch, drag to look around, pinch to zoom. Pinching all the way out shows the orchard
-const fingers = new Map(); let moved = 0, holding = 0, squeeze = 1;
+const fingers = new Map(); let moved = 0, began = 0, holding = 0, squeeze = 1;
 const spot = e => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
 canvas.onpointerdown = e => {
   keys = false;
-  if (!fingers.size) { moved = 0; squeeze = 1; } canvas.setPointerCapture(e.pointerId); const p = spot(e); fingers.set(e.pointerId, p); clearTimeout(holding); if (fingers.size > 1) { moved = 99; return; }
+  if (!fingers.size) { moved = 0; squeeze = 1; began = e.clientY; } canvas.setPointerCapture(e.pointerId); const p = spot(e); fingers.set(e.pointerId, p); clearTimeout(holding); if (fingers.size > 1) { moved = 99; return; }
   if (!shown && !garden.pending) holding = setTimeout(() => { const n = moved <= 8 && fingers.size === 1 && tree.near(p.x, p.y, garden.nodes); if (n && !caughtUp()) { moved = 99; consider(n); navigator.vibrate?.(12); } }, 480);
 };
 canvas.onpointermove = e => {
@@ -125,7 +125,9 @@ canvas.onpointermove = e => {
   } else { moved += Math.hypot(now.x - was.x, now.y - was.y); if (moved > 8 && !shown) { tree.pan(now.x - was.x, now.y - was.y); tree.brush(now.x, now.y, now.x - was.x); } }
   fingers.set(e.pointerId, now);
 };
-canvas.onpointerup = e => { clearTimeout(holding); if (!fingers.delete(e.pointerId) || fingers.size || moved > 8) return; const p = spot(e), n = tree.near(p.x, p.y, garden.nodes); if (n && n !== shown) choose(n); else if (!n && shown) home(); };
+canvas.onpointerup = e => { clearTimeout(holding); if (!fingers.delete(e.pointerId) || fingers.size) return;
+  if (shown && moved > 8 && moved < 99 + Math.abs(e.clientY - began) * 2) { const by = e.clientY - began, next = by > 50 ? shown.kids[0] : by < -50 ? shown.parent : null; if (next) open(next); return; } // dragging along the stem
+  if (moved > 8) return; const p = spot(e), n = tree.near(p.x, p.y, garden.nodes); if (n && n !== shown) choose(n); else if (!n && shown) home(); };
 canvas.onpointercancel = e => { clearTimeout(holding); fingers.delete(e.pointerId); };
 canvas.oncontextmenu = e => e.preventDefault();
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (shown) return; const p = spot(e); tree.zoomBy(Math.exp(-e.deltaY * .002), p.x, p.y); }, { passive: false });

@@ -10,7 +10,7 @@ It's an early experiment. An older version, with creatures instead of flowers, i
 
 `web/garden/` is the current game: a branching tree of animated flowers, saved on the phone. Everything happens on the tree.
 
-- **Look closer:** tap a flower and the view moves in. Tap away, or pinch out, to go back.
+- **Look closer:** tap a flower and the view moves in. What it grew from is below it, and what grew from it is above: tap one, or drag along the stem, to go there. Tap away, or pinch out, to go back.
 - **Grow:** once a day, three possible offspring sprout from the flower you're looking at. Pick one. Alone, you can only make a branch longer.
 - **Share:** one button sends whatever you're looking at. A flower goes as a picture with a link, a tree as a picture.
 - **Graft:** opening someone's link brings their flower to your tree. Tap any spot, and each gene there has a small chance of being swapped for theirs.
