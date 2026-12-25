@@ -40,7 +40,7 @@ test('alone there are three to choose from, and looking again keeps the same thr
   assert.equal(encode(a.evolve(a.nodes[0], 0, 2).g), three[2]); assert.equal(a.nodes[0].brood, null); assert.equal(a.brood(a.nodes[0]), null);
 });
 test('a graft survives a reload, and what opens is what was in the bud', () => {
-  const s = box(), a = openGarden(s); a.meet({ id: 'abcdefghij', g: random(), v: 1 }); const { g, q } = a.graft(a.nodes[0]), b = openGarden(s), p = b.pending;
+  const s = box(), a = openGarden(s); a.meet({ id: 'abcdefghij', g: random(), v: 1 }); assert.equal(openGarden(s).pending.sent, false); a.meet({ id: 'abcdefghij', g: random(), v: 1 }, true); assert.equal(openGarden(s).pending.sent, true); const { g, q } = a.graft(a.nodes[0]), b = openGarden(s), p = b.pending;
   assert.deepEqual([encode(p.graft.g), p.graft.q, p.graft.n], [encode(g), q, b.nodes[0]]); const v = b.rise, kid = b.branch(p.graft.n, 0); assert.equal(encode(kid.g), encode(g)); assert.equal(kid.v, v); assert.equal(b.pending, null);
 });
 test('a tree of 50 hints that it is ready, but only when a cutting is allowed', () => {

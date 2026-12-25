@@ -10,6 +10,9 @@ button:disabled{opacity:.4;cursor:default}
 .small{border:0;background:none;color:#aeb8d6;min-height:44px;font-size:15px;padding:0 10px}
 #again{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px}
 #toOrchard{position:absolute;top:max(8px,env(safe-area-inset-top));left:8px}
+#showTree{position:absolute;bottom:max(4px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%)}
+#photo{height:min(60dvh,108vw,520px);aspect-ratio:4/5;border-radius:24px;border:1px solid #2a3358;flex:none;-webkit-user-select:auto;user-select:auto}
+#picture .act{min-width:220px}
 #sizes{position:absolute;top:max(8px,env(safe-area-inset-top));right:8px;display:flex}
 .testing #say{margin-top:48px}
 #sizes button{border:0;background:none;padding:0;min-width:44px;min-height:44px;display:grid;place-items:center;color:#aeb8d6;border-radius:22px}

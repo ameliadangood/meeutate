@@ -6,7 +6,9 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#080b1a">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'">
+<meta property="og:title" content="meeutate">
+<meta property="og:description" content="Grow a tree of flowers, and graft on flowers from other people.">
 <title>meeutate garden</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
@@ -17,14 +19,16 @@
 <canvas id="tree" tabindex="0" role="application" aria-label="Your tree. Use the arrow keys to move between flowers and Enter to choose one."></canvas>
 <button class="small" id="again">Start over</button>
 <button class="small" id="toOrchard" hidden>Orchard</button>
+<button class="small" id="showTree" hidden>Share tree</button>
 <nav id="sizes" aria-label="Tree size" hidden></nav>
 <p id="say" aria-live="polite"></p>
 <div class="low" id="low" hidden><div id="theirs"></div><p>Tap where you want to graft</p><button class="small" id="drop">Not now</button></div>
 <div class="low" id="snip" hidden><p id="snipSay" aria-live="polite"></p><div class="acts"><button class="act" id="keep">Not now</button><button class="act go" id="cut">Cut and plant</button></div></div>
 <section id="orchard" role="dialog" tabindex="-1" aria-label="Your orchard" hidden><div id="plots"></div><button class="small" id="leave">Back</button></section>
-<section id="inside" role="dialog" tabindex="-1" aria-label="A flower up close" hidden><div class="line" id="kids"></div><div class="stem" id="s1"></div><canvas id="big" role="img" aria-label="The flower"></canvas><div class="stem" id="s2"></div><div class="line" id="folks"></div><p id="insideSay" aria-live="polite"></p><div class="acts"><button class="act" id="evolve">Evolve</button><button class="act" id="meet">Meet someone</button><button class="act go" id="here">Graft here</button></div><div class="pair"><button class="small" id="close">Back to the tree</button><button class="small" id="cutting">Take a cutting</button></div></section>
+<section id="inside" role="dialog" tabindex="-1" aria-label="A flower up close" hidden><div class="line" id="kids"></div><div class="stem" id="s1"></div><canvas id="big" role="img" aria-label="The flower"></canvas><div class="stem" id="s2"></div><div class="line" id="folks"></div><p id="insideSay" aria-live="polite"></p><div class="acts"><button class="act" id="evolve">Evolve</button><button class="act" id="meet">Share</button><button class="act go" id="here">Graft here</button></div><div class="pair"><button class="small" id="close">Back to the tree</button><button class="small" id="cutting">Take a cutting</button></div></section>
 <section id="litter" role="dialog" tabindex="-1" aria-label="Choose what grows" hidden><p>Pick one to grow</p><div id="brood"></div><div class="stem"></div><div id="parent"></div><button class="small" id="unpick">Back</button></section>
-<section id="asking" role="dialog" tabindex="-1" aria-label="Ask them a question" hidden><canvas id="bud" role="img" aria-label="A closed bud"></canvas><p class="soft">Ask them out loud</p><p id="question"></p><button class="act go" id="reveal"><span>Reveal</span></button><button class="small" id="ungraft">Not now</button></section>
+<section id="asking" role="dialog" tabindex="-1" aria-label="Ask them a question" hidden><canvas id="bud" role="img" aria-label="A closed bud"></canvas><p class="soft" id="askSay"></p><p id="question"></p><button class="act go" id="reveal"><span>Reveal</span></button><button class="small" id="ungraft">Not now</button></section>
+<section id="picture" role="dialog" tabindex="-1" aria-label="Share a picture" hidden><img id="photo" alt=""><button class="act go" id="send">Send</button><button class="act" id="copy">Copy link</button><div class="pair"><button class="small" id="unshare">Back</button><button class="small" id="inPerson">Meet in person</button></div></section>
 <section id="meeting" role="dialog" tabindex="-1" aria-label="Meeting someone" hidden><p id="meetSay" aria-live="polite"></p><div id="flower"></div><div id="yours"></div><div id="card"></div><button class="act go" id="scan">Scan theirs</button><button class="act go" id="branch">Graft onto yours</button><button id="elsewhere"></button><button class="small" id="stranger">Test with a made-up stranger</button><button class="small" id="back">Back</button></section>
 <section id="scanning" role="dialog" tabindex="-1" aria-label="Scan their code" hidden><p id="scanSay" aria-live="polite"></p><video id="video" playsinline muted></video><button class="act" id="stop">Back</button></section>
 </main>

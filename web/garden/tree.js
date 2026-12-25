@@ -60,7 +60,7 @@ export function makeTree(canvas, getNodes) {
     c.globalAlpha = clamp(a); c.drawImage(s, x - r, y - r, r * 2, r * 2); c.globalAlpha = 1;
   }
   const thick = v => 1.3 + Math.sqrt(v.size) * .62, knot = v => 4.6 + Math.sqrt(v.size) * .75, radius = () => clamp(15 / (fit.s * zoom.z), big, Math.max(40, big));
-  function resize() { dpr = Math.min(devicePixelRatio || 1, 2); box = { w: canvas.clientWidth, h: canvas.clientHeight }; canvas.width = box.w * dpr; canvas.height = box.h * dpr; fresh = true; }
+  function resize(w = canvas.clientWidth, h = canvas.clientHeight, x = Math.min(devicePixelRatio || 1, 2)) { dpr = x; box = { w, h }; canvas.width = box.w * dpr; canvas.height = box.h * dpr; fresh = true; }
   function hold() { zoom.z = clamp(zoom.z, 1, 6); zoom.x = clamp(zoom.x, box.w * (1 - zoom.z), 0); zoom.y = clamp(zoom.y, box.h * (1 - zoom.z), 0); }
 
   function draw(t, { can = null, chosen = null, low = 110, head = 96, bare = false }) {

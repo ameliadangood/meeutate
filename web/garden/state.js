@@ -30,7 +30,7 @@ function packTree(nodes) {
   const place = new Map(nodes.map((n, i) => [n, i]));
   return nodes.map(n => ({ g: encode(n.g), v: short(n.v), p: place.get(n.parent) ?? -1, at: n.at, d: +n.dir.toFixed(3), x: Math.round(n.x), y: Math.round(n.y), ...(n.theirs && { t: encode(n.theirs), w: n.who, tv: n.tv }), ...(n.brood && { b: n.brood.map(encode) }), ...(n.stock && { s: encode(n.stock.g), sv: short(n.stock.v) }) }));
 }
-const pack = s => JSON.stringify({ id: s.id, v: short(s.v), met: s.met, cut: s.cut, now: s.now, pending: s.pending && { id: s.pending.id, g: encode(s.pending.g), v: s.pending.v, ...(s.pending.graft && { on: s.trees[s.now].indexOf(s.pending.graft.n), k: encode(s.pending.graft.g), at: s.pending.graft.at, q: s.pending.graft.q }) }, trees: s.trees.map(packTree) });
+const pack = s => JSON.stringify({ id: s.id, v: short(s.v), met: s.met, cut: s.cut, now: s.now, pending: s.pending && { id: s.pending.id, g: encode(s.pending.g), v: s.pending.v, ...(s.pending.sent && { sent: 1 }), ...(s.pending.graft && { on: s.trees[s.now].indexOf(s.pending.graft.n), k: encode(s.pending.graft.g), at: s.pending.graft.at, q: s.pending.graft.q }) }, trees: s.trees.map(packTree) });
 const num = Number.isFinite;
 function unpackTree(list) {
   const nodes = []; let earned = 0;
@@ -50,7 +50,7 @@ function unpack(text) {
   if (!trees.length) throw new Error('no trees');
   const now = trees[raw.now] ? raw.now : 0, w = raw.pending, on = trees[now][w?.on], kid = decode(w?.k);
   const graft = on && kid && num(w.at) && QUESTIONS[w.q] ? { n: on, g: kid, at: w.at, q: w.q } : null;
-  return { id: raw.id, trees, now, v: unit(raw.v) ? raw.v : read[0].earned, met: num(raw.met) ? raw.met : Date.now(), cut: num(raw.cut) ? raw.cut : 0, pending: g && isId(raw.pending.id) ? { id: raw.pending.id, g, v: unit(raw.pending.v) ? raw.pending.v : 1, graft } : null };
+  return { id: raw.id, trees, now, v: unit(raw.v) ? raw.v : read[0].earned, met: num(raw.met) ? raw.met : Date.now(), cut: num(raw.cut) ? raw.cut : 0, pending: g && isId(raw.pending.id) ? { id: raw.pending.id, g, v: unit(raw.pending.v) ? raw.pending.v : 1, sent: !!raw.pending.sent, graft } : null };
 }
 // A node and everything that grew from it, in an order where parents come first.
 export const branchOf = n => { const all = [n]; for (let i = 0; i < all.length; i++) all.push(...all[i].kids); return all; };
@@ -83,7 +83,8 @@ export function openGarden(store) {
     // Alone, only the end of a branch can grow.
     brood(n) { if (n.kids.length) return null; if (!n.brood) { n.brood = litter(n.g, vitality()); save(); } return n.brood; },
     evolve(n, dir, pick = 0) { if (n.kids.length) return null; const kid = grow(n, this.brood(n)[pick], vitality(), dir); if (kid) n.brood = null; save(); return kid; },
-    meet(card) { if (!card) return 'unknown'; if (card.id === state.id) return 'self'; state.pending = { ...card, graft: null }; save(); return 'met'; },
+    // `sent` is for a flower that came as a link, rather than from someone standing here.
+    meet(card, sent = false) { if (!card) return 'unknown'; if (card.id === state.id) return 'self'; state.pending = { ...card, sent, graft: null }; save(); return 'met'; },
     leave() { state.pending = null; save(); },
     // With someone, any node can. First the graft is made, then after a question it opens.
     graft(n) { const p = state.pending; if (!p || tree().length >= MOST) return null; p.graft = { n, g: mix(n.g, p.g), at: Date.now(), q: Math.floor(Math.random() * QUESTIONS.length) }; save(); return p.graft; },
