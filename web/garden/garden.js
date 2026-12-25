@@ -5,7 +5,7 @@ import { draw } from './flower.js';
 import { openGarden, decodeCard, branchOf } from './state.js';
 import { QUESTIONS } from './questions.js';
 import { SIZES, memory, fill } from './sample.js';
-import { makeTree, blooms } from './tree.js';
+import { makeTree } from './tree.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)'), time = () => performance.now() / 1000;
 let store = null; try { store = localStorage; } catch { /* blocked */ }
 const size = Number(new URLSearchParams(location.search).get('test') ?? document.documentElement.dataset.test), testing = SIZES.includes(size); if (testing) store = memory();
@@ -164,15 +164,14 @@ function frame(ms) {
   }
   if (!$('asking').hidden) { const g = garden.pending?.graft, wait = !g || (Date.now() - g.at < TALK && Date.now() >= g.at); if ($('reveal').disabled !== wait) $('reveal').disabled = wait; }
   minis.forEach((m, i) => { if (!m.el.width || !m.done || (count + i) % 3 === 0) paint(m, t, 1); });
-  if (PANELS.every(p => $(p).hidden)) tree.draw(t, { can: cutting ?? (garden.pending && garden.nodes), chosen: focus, low: Math.max($('low').offsetHeight, $('snip').offsetHeight) + 56 });
+  if (PANELS.every(p => $(p).hidden)) tree.draw(t, { can: cutting ?? (garden.pending && garden.nodes), chosen: focus, low: Math.max($('low').offsetHeight, $('snip').offsetHeight) + 56, head: $('say').textContent ? $('say').offsetTop + $('say').offsetHeight + 10 : 60 });
   if (plots.length) plots[count % plots.length].draw(t, PLOT);
 }
 addEventListener('resize', () => tree.resize());
 const begin = () => open(garden.nodes[0], 'This flower is yours');
 tree.resize();
 if (testing) {
-  $('app').classList.add('testing'); const big = n => { blooms.size = n; for (const b of $('blooms').children) b.setAttribute('aria-pressed', String(b.textContent === n + '×')); tree.respace(); };
-  $('blooms').hidden = false; $('blooms').replaceChildren(...[1, 2, 3].map(n => { const b = document.createElement('button'); b.textContent = n + '×'; b.onclick = () => big(n); return b; })); big(2);
+  $('app').classList.add('testing');
   const grow = size => { for (const b of $('sizes').children) b.setAttribute('aria-pressed', String(Number(b.textContent) === size)); garden.restart(); sharing = null; fresh = []; fill(garden, tree, size); tree.reload(); home(); };
   $('again').hidden = true; $('sizes').hidden = false;
   $('sizes').replaceChildren(...SIZES.map(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => grow(n); return b; })); grow(size);

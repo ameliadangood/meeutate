@@ -1,6 +1,6 @@
 // Grows a made-up tree of any size, for trying out big ones. Open /garden/?test=50. It never touches the saved garden.
 import { stranger } from './genes.js';
-export const SIZES = [25, 50, 100, 200, 400];
+export const SIZES = [5, 10, 25, 50, 100, 400];
 export const memory = () => { const d = {}; return { getItem: k => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }; };
 const any = list => list[Math.floor(Math.random() * list.length)];
 // About one meeting for every four days alone. People mostly keep growing their newest branches.

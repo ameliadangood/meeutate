@@ -108,7 +108,7 @@ async function sizes() {
   for (const n of [50, 400]) {
     const t = Date.now(); await p.goto(base + '?test=' + n); await p.locator('#sizes [aria-pressed=true]').waitFor(); console.log(`a made-up tree of ${n} was ready in ${Date.now() - t} ms`); await p.waitForTimeout(1200); await shot(p, 'size' + n);
   }
-  await click(p, '50'); await p.getByText('This tree is ready for a cutting').waitFor(); for (const k of [1, 2, 3]) { await click(p, k + '×'); await p.waitForTimeout(2600); await shot(p, 'bloom' + k); }
+  await click(p, '50'); await p.getByText('This tree is ready for a cutting').waitFor(); for (const k of [5, 10, 25]) { await click(p, String(k)); await p.waitForTimeout(900); await shot(p, 'size' + k); }
   await click(p, '100'); await p.waitForTimeout(1500); await shot(p, 'size100');
   await p.locator('#tree').focus(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('Enter'); await click(p, 'Meet someone'); assert.ok(read(await code(p)).startsWith(base + '#f2'), 'codes lead to the real garden');
   await click(p, 'Back'); await click(p, 'Take a cutting'); await click(p, 'Cut and plant'); await p.getByText('Your cutting has taken root').waitFor(); await click(p, 'Orchard'); await fits(p);

@@ -42,15 +42,17 @@ export function mutate(g, v = 1, first = any(plain(v))) {
 }
 // Three to choose from, each changed in a different way.
 export const litter = (g, v) => plain(v).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, k]) => mutate(g, v, k));
-// With someone: your symmetry or theirs, your colors or theirs, and each part from either side.
+// With someone: still your flower, with something of theirs grafted in.
+// You keep your main part, main color and symmetry. Their most striking part joins in behind yours, and their color becomes the accent.
 export function mix(mine, theirs) {
-  const n = { ...mine }, take = keys => { for (const k of keys) n[k] = clamp(theirs[k] + (Math.random() - .5) * .06, 0, .9999); };
-  const strong = PARTS[shows(theirs).indexOf(1)]; // their most striking part always comes across
-  for (const k of PARTS) if (k !== strong && theirs[k] && Math.random() < .4) take([k]);
-  take([strong]); const [first, second] = PARTS.filter(k => k !== strong).map(k => n[k]).sort((a, b) => b - a);
-  n[strong] = Math.max(n[strong], second, first - .12);
-  const own = PARTS[shows(mine).indexOf(1)]; n[own] = Math.max(n[own], n[strong] - .12); // and so does yours
-  for (const group of [['hue', 'spread', 'heart'], ['fold'], ['layers', 'depth', 'sharp'], ['twist', 'wobble'], ['core', 'dense', 'seed']]) if (Math.random() < .45) take(group);
+  const n = { ...mine }, own = PARTS[shows(mine).indexOf(1)], gift = PARTS[shows(theirs).indexOf(1)], step = 1 / STEPS;
+  if (gift === own) for (const k of any([['fold'], ['layers', 'depth', 'sharp'], ['twist', 'wobble', 'core', 'dense']])) n[k] = theirs[k]; // already alike, so something else comes across
+  else {
+    n[own] = Math.max(n[own], .1); for (const k of PARTS) if (k !== own) n[k] = Math.min(n[k], n[own] - 3 * step);
+    n[gift] = Math.min(n[own] - 2 * step, Math.max(n[own] - .12, .01, ...PARTS.filter(k => k !== own && k !== gift).map(k => n[k])));
+  }
+  if (gift !== own && shows(mine)[PARTS.indexOf(gift)]) for (const k of ['layers', 'depth', 'sharp', 'twist', 'core']) n[k] = theirs[k]; // you had that part already, so some of their shape comes too
+  const away = ((theirs.hue - mine.hue) % 1 + 1.5) % 1 - .5; n.spread = clamp(.5 + away / .75, .02, .98);
   return tidy(n);
 }
 function hsl(h, s, l) { h = ((h % 1) + 1) % 1 * 12; const a = s * Math.min(l, 1 - l); return [0, 8, 4].map(n => { const k = (n + h) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }); }

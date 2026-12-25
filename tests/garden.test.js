@@ -7,6 +7,9 @@ const box = (start = {}) => { const d = { ...start }; return { d, getItem: k => 
 test('flowers survive being written down and read back', () => {
   for (let i = 0; i < 3000; i++) { const a = random(), b = random(); for (const g of [a, starter(), mutate(a), mix(a, b)]) { assert.deepEqual(decode(encode(g)), g); assert.ok(Object.values(g).every(v => v >= 0 && v < 1)); assert.ok(shows(g).filter(Boolean).length <= 3); } }
 });
+test('a graft is still your flower: main part, main color, and theirs as the accent', () => {
+  for (let i = 0; i < 3000; i++) { const a = random(), b = random(), g = mix(a, b), own = shows(a).indexOf(1); assert.equal(shows(g).indexOf(1), own); assert.equal(g.hue, a.hue); if (shows(b).indexOf(1) !== own) assert.equal(g.fold, a.fold); assert.notEqual(encode(g), encode(a)); }
+});
 test('their strongest part always comes across', () => {
   for (let i = 0; i < 3000; i++) { const a = random(), b = random(), k = shows(b).indexOf(1); assert.ok(shows(mix(a, b))[k] > 0, PARTS[k]); }
 });
