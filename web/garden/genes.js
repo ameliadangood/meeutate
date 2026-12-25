@@ -49,7 +49,7 @@ export function mix(mine, theirs) {
   if (gift === own) for (const k of any([['fold'], ['layers', 'depth', 'sharp'], ['twist', 'wobble', 'core', 'dense']])) n[k] = theirs[k]; // already alike, so something else comes across
   else {
     n[own] = Math.max(n[own], .1); for (const k of PARTS) if (k !== own) n[k] = Math.min(n[k], n[own] - 3 * step);
-    n[gift] = Math.min(n[own] - 2 * step, Math.max(n[own] - .12, .01, ...PARTS.filter(k => k !== own && k !== gift).map(k => n[k])));
+    n[gift] = Math.min(n[own] - 2 * step, Math.max(n[own] - .12, .01, ...PARTS.filter(k => k !== own && k !== gift).map(k => n[k] + step))); // ahead of everything but your main part
   }
   if (gift !== own && shows(mine)[PARTS.indexOf(gift)]) for (const k of ['layers', 'depth', 'sharp', 'twist', 'core']) n[k] = theirs[k]; // you had that part already, so some of their shape comes too
   const away = ((theirs.hue - mine.hue) % 1 + 1.5) % 1 - .5; n.spread = clamp(.5 + away / .75, .02, .98);
