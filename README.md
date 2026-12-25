@@ -16,7 +16,7 @@ It's an early experiment. An older version, with creatures instead of flowers, i
 - **Graft:** opening someone's link brings their flower to your tree. Every ring opens so you can compare your flowers. Tap one to see it next to theirs and where the new branch would grow, then graft. Each gene has a small chance of being swapped for theirs.
 - **Cut:** once a week, press and hold a branch to plant it as its own tree. Pinch all the way out to see the orchard.
 
-Genes are everything a flower could be, and vitality is how much of that has unfolded: other people's flowers raise it, and quiet weeks slowly lower it. Each flower keeps the vitality it grew with, so the tree is a record. It runs at `/garden/` next to the creature test.
+Genes are everything a flower could be, and vitality is how much of that has unfolded: other people's flowers raise it, and quiet weeks slowly lower it. Vitality is a ceiling, not a target. A new flower is about as complex as the one it grew from, with an occasional leap, so a branch can stay simple or run wild. Alone, one of the day's three leans simpler, one stays about the same and one leans fuller. Flowers never change once grown. It runs at `/garden/` next to the creature test.
 
 - `web/garden/genes.js`: a flower's genes, and how they change and mix
 - `web/garden/state.js`: what a phone remembers, the growing rules, and the code format

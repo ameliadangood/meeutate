@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { random, starter, mutate, mix, shows, encode, decode, express, folds, litter, PARTS, CROSS } from '../web/garden/genes.js';
+import { random, starter, mutate, mix, shows, encode, decode, express, folds, litter, drift, mixDepth, PARTS, CROSS } from '../web/garden/genes.js';
 import { openGarden, encodeCard, decodeCard, fade, branchOf, KEY, OLD, MOST, nick, encodeName, decodeName, readLink, writeLink } from '../web/garden/state.js';
 const box = (start = {}) => { const d = { ...start }; return { d, getItem: k => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }; };
 
@@ -21,22 +21,29 @@ test('vitality unfolds a flower: plain at first, more of it with every step', ()
     assert.ok(Object.values(express(g, Math.random())).every(x => x >= 0 && x <= 1));
   }
 });
+test('complexity is passed down, near the parent, with an occasional leap', () => {
+  const N = 6000; let near = 0, crossed = 0; const l = [0, 0, 0];
+  for (let i = 0; i < N; i++) { if (Math.abs(drift(.2, .9) - .2) <= .2001) near++; if (mixDepth(.2, .8, .9) === .8) crossed++; litter(random(), .5, .9).map(k => k.v).sort((a, b) => a - b).forEach((v, k) => { l[k] += v / N; }); }
+  assert.ok(near / N > .9 && near < N, `near ${near / N}`); assert.ok(Math.abs(crossed / N - CROSS) < .03, `crossed ${crossed / N}`); assert.ok(l[0] < .42 && Math.abs(l[1] - .5) < .04 && l[2] > .58, `litter ${l}`);
+  assert.equal(drift(0, 0), 0); assert.ok(drift(.9, .3) <= .3); assert.ok(mixDepth(.1, 1, .3) <= .3);
+});
 test('meeting raises vitality, someone new the most, and quiet weeks lower it', () => {
   const s = box(), a = openGarden(s), meet = id => { a.meet({ id, g: random(), v: .5 }); a.branch(a.nodes[0], 0); return a.vitality; };
   assert.equal(a.vitality, 0); a.evolve(a.nodes[0], 0); assert.equal(a.vitality, 0, 'not from evolving alone');
   const one = meet('abcdefghij'), two = meet('abcdefghij'), three = meet('klmnopqrst'); assert.ok(one > .2 && two > one && three - two > two - one && three < 1);
   assert.ok(Math.abs(openGarden(s).vitality - three) < .001); assert.equal(openGarden(s).nodes.at(-1).tv, .5);
-  const first = a.nodes[0], kid = a.nodes[2]; assert.equal(first.v, 0, 'old flowers stay as they were'); assert.equal(kid.v, one); assert.equal(a.nodes.at(-1).v, three);
-  assert.equal(decodeCard(a.card(first)).v, 0, 'others see the flower as it is'); assert.equal(a.evolve(a.nodes.at(-1), 0).v, a.vitality, 'new growth is as vital as the tree');
+  const first = a.nodes[0], kid = a.nodes[2]; assert.equal(first.v, 0, 'old flowers stay as they were'); assert.ok(kid.v <= one && a.nodes.at(-1).v <= three, 'vitality is the most a new flower can be');
+  assert.equal(decodeCard(a.card(first)).v, 0, 'others see the flower as it is'); assert.ok(a.evolve(a.nodes.at(-1), 0).v <= a.vitality);
   assert.deepEqual(openGarden(s).nodes.map(n => n.v.toFixed(3)), a.nodes.map(n => n.v.toFixed(3)));
   assert.equal(fade(.8, 2), .8); assert.ok(Math.abs(fade(.8, 24) - .4) < .001);
   const old = JSON.parse(s.d[KEY]); old.nodes = old.trees[0]; delete old.trees; delete old.v; delete old.met; for (const n of old.nodes) delete n.v; const was = box({ [OLD]: JSON.stringify(old) }), up = openGarden(was); assert.ok(!up.isNew && up.vitality > .4 && up.nodes.length === old.nodes.length, 'older gardens carry over');
   up.evolve(up.leaves()[0], 0); assert.equal(was.d[OLD], JSON.stringify(old), 'and the old copy is left alone'); assert.equal(openGarden(was).nodes.length, old.nodes.length + 1);
 });
 test('alone there are three to choose from, and looking again keeps the same three', () => {
-  for (let i = 0; i < 300; i++) { const g = random(), l = litter(g, i / 300); assert.equal(new Set([g, ...l].map(encode)).size, 4); }
-  const s = box(), a = openGarden(s), three = a.brood(a.nodes[0]).map(encode); assert.deepEqual(openGarden(s).brood(openGarden(s).nodes[0]).map(encode), three);
-  assert.equal(encode(a.evolve(a.nodes[0], 0, 2).g), three[2]); assert.equal(a.nodes[0].brood, null); assert.equal(a.brood(a.nodes[0]), null);
+  for (let i = 0; i < 300; i++) { const g = random(), l = litter(g, Math.random(), i / 300); assert.equal(new Set([g, ...l.map(k => k.g)].map(encode)).size, 4); assert.ok(l.every(k => k.v >= 0 && k.v <= i / 300)); }
+  const s = box(), a = openGarden(s), codes = l => l.map(k => encode(k.g) + k.v.toFixed(3)), three = codes(a.brood(a.nodes[0])); assert.deepEqual(codes(openGarden(s).brood(openGarden(s).nodes[0])), three);
+  a.nodes[0].brood.day = 'yesterday'; const fresh = codes(a.brood(a.nodes[0])); assert.notDeepEqual(fresh, three, 'a new day brings new choices');
+  a.nodes[0].brood.day = 'yesterday'; assert.deepEqual(codes([a.evolve(a.nodes[0], 0, 2)]), [fresh[2]], 'you get the one you saw, even past midnight'); assert.equal(a.nodes[0].brood, null); assert.equal(a.brood(a.nodes[0]), null);
 });
 test('a flower in hand survives a reload, even one saved while the old question was up', () => {
   const s = box(), a = openGarden(s), g = random(); a.meet({ id: 'abcdefghij', g, v: 1 }, true); assert.equal(openGarden(s).pending.sent, true);

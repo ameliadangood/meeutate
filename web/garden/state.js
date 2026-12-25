@@ -1,6 +1,6 @@
 // What a phone remembers about its tree, and the rules for growing it. No drawing here.
 import { randomId, isId } from '../genome.js';
-import { starter, encode, decode, litter, mix } from './genes.js';
+import { starter, encode, decode, litter, mix, mixDepth } from './genes.js';
 export const KEY = 'meeutate-garden-2', OLD = 'meeutate-garden-1', MOST = 400, READY = 50, WEEK = 7; // MOST is per tree
 
 // ---- The code one phone shows another: a version, a random ID, a flower, its vitality, and a check for damage.
@@ -33,15 +33,15 @@ const lift = (v, by) => v + (1 - v) * by;
 
 // ---- The orchard: one or more trees. Each node is { g, v, parent, kids, theirs, tv, who, from, stock, brood, at, dir, x, y }.
 // `from` is the nickname that came with their flower, if any.
-// `v` is the vitality when the flower grew. It never changes, so old flowers keep their look.
+// `v` is how unfolded the flower is, up to the tree's vitality the day it grew. It never changes, so old flowers keep their look.
 // `tv` is how vital their flower was that day. `stock` is what the first node of a cutting was cut from.
-// `brood` is the litter waiting to be chosen from, kept so that looking again doesn't change it.
+// `brood` is that day's litter, { day, kids: [{ g, v }] }, kept so that looking again doesn't change it.
 const UP = -Math.PI / 2;
 const plant = () => ({ id: randomId(), trees: [[{ g: starter(), v: 0, parent: null, kids: [], theirs: null, who: null, stock: null, brood: null, at: Date.now(), dir: UP, x: 0, y: 0 }]], now: 0, pending: null, v: 0, met: Date.now(), cut: 0, grew: 0 });
 const short = x => +x.toFixed(4);
 function packTree(nodes) {
   const place = new Map(nodes.map((n, i) => [n, i]));
-  return nodes.map(n => ({ g: encode(n.g), v: short(n.v), p: place.get(n.parent) ?? -1, at: n.at, d: +n.dir.toFixed(3), x: Math.round(n.x), y: Math.round(n.y), ...(n.theirs && { t: encode(n.theirs), w: n.who, tv: n.tv, ...(n.from && { f: n.from }) }), ...(n.brood && { b: n.brood.map(encode) }), ...(n.stock && { s: encode(n.stock.g), sv: short(n.stock.v) }) }));
+  return nodes.map(n => ({ g: encode(n.g), v: short(n.v), p: place.get(n.parent) ?? -1, at: n.at, d: +n.dir.toFixed(3), x: Math.round(n.x), y: Math.round(n.y), ...(n.theirs && { t: encode(n.theirs), w: n.who, tv: n.tv, ...(n.from && { f: n.from }) }), ...(n.brood && { b: n.brood.kids.map(k => encode(k.g)), bv: n.brood.kids.map(k => short(k.v)), bd: n.brood.day }), ...(n.stock && { s: encode(n.stock.g), sv: short(n.stock.v) }) }));
 }
 const pack = s => JSON.stringify({ id: s.id, ...(s.name && { name: s.name }), v: short(s.v), met: s.met, cut: s.cut, grew: s.grew, now: s.now, pending: s.pending && { id: s.pending.id, g: encode(s.pending.g), v: s.pending.v, ...(s.pending.sent && { sent: 1 }), ...(s.pending.from && { from: s.pending.from }) }, trees: s.trees.map(packTree) });
 const num = Number.isFinite;
@@ -49,10 +49,10 @@ function unpackTree(list) {
   const nodes = []; let earned = 0;
   if (!list.length) throw new Error('not a tree');
   for (const r of list) {
-    const g = decode(r.g), parent = nodes[r.p] ?? null, stock = decode(r.s), brood = Array.isArray(r.b) && r.b.length === 3 ? r.b.map(decode) : null;
+    const g = decode(r.g), parent = nodes[r.p] ?? null, stock = decode(r.s), kids = Array.isArray(r.b) && Array.isArray(r.bv) && r.b.length === 3 ? r.b.map((b, i) => ({ g: decode(b), v: r.bv[i] })) : null;
     if (!g || (nodes.length && !parent) || ![r.at, r.d, r.x, r.y].every(num)) throw new Error('bad node');
     if (r.t) earned = lift(earned, NEW); // for trees from before flowers kept their vitality
-    const n = { g, v: unit(r.v) ? r.v : earned, parent, kids: [], theirs: r.t ? decode(r.t) : null, who: r.w ?? null, from: nick(r.f), tv: unit(r.tv) ? r.tv : 1, stock: stock && { g: stock, v: unit(r.sv) ? r.sv : 1 }, brood: brood?.every(Boolean) ? brood : null, at: r.at, dir: r.d, x: r.x, y: r.y };
+    const n = { g, v: unit(r.v) ? r.v : earned, parent, kids: [], theirs: r.t ? decode(r.t) : null, who: r.w ?? null, from: nick(r.f), tv: unit(r.tv) ? r.tv : 1, stock: stock && { g: stock, v: unit(r.sv) ? r.sv : 1 }, brood: kids?.every(k => k.g && unit(k.v)) ? { day: r.bd, kids } : null, at: r.at, dir: r.d, x: r.x, y: r.y };
     parent?.kids.push(n); nodes.push(n);
   }
   return { nodes, earned };
@@ -94,15 +94,15 @@ export function openGarden(store) {
     get name() { return state.name ?? ''; }, set name(s) { state.name = nick(s); save(); },
     // Alone, only the end of a branch can grow, and only once a day across the whole orchard.
     get rested() { return !state.grew || new Date(state.grew).toDateString() !== new Date().toDateString(); },
-    brood(n) { if (n.kids.length) return null; if (!n.brood) { n.brood = litter(n.g, vitality()); save(); } return n.brood; },
-    evolve(n, dir, pick = 0) { if (n.kids.length) return null; const kid = grow(n, this.brood(n)[pick], vitality(), dir); if (kid) { n.brood = null; state.grew = Date.now(); } save(); return kid; },
+    brood(n) { if (n.kids.length) return null; const day = new Date().toDateString(); if (n.brood?.day !== day) { n.brood = { day, kids: litter(n.g, n.v, vitality()) }; save(); } return n.brood.kids; },
+    evolve(n, dir, pick = 0) { if (n.kids.length) return null; const { g, v } = (n.brood?.kids ?? this.brood(n))[pick], kid = grow(n, g, v, dir); if (kid) { n.brood = null; state.grew = Date.now(); } save(); return kid; },
     // `sent` is for a flower that came as a link, rather than from someone standing here.
     meet(card, sent = false, from = '') { if (!card) return 'unknown'; if (card.id === state.id) return 'self'; state.pending = { ...card, sent, from: nick(from) }; save(); return 'met'; },
     leave() { state.pending = null; save(); },
     // With someone, any node can.
     branch(n, dir) { 
       const p = state.pending; if (!p) return null;
-      const v = lift(vitality(), knows(p.id) ? AGAIN : NEW), kid = grow(n, mix(n.g, p.g), v, dir, p.g, p.id, p.v, p.from);
+      const v = lift(vitality(), knows(p.id) ? AGAIN : NEW), kid = grow(n, mix(n.g, p.g), mixDepth(n.v, p.v, v), dir, p.g, p.id, p.v, p.from);
       if (kid) { state.pending = null; n.brood = null; state.v = v; state.met = Date.now(); }
       save(); return kid; },
     get trees() { return state.trees; }, get now() { return state.now; }, get wait() { return wait(); },

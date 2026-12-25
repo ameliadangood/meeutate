@@ -44,7 +44,7 @@ function open(n, text = '', anyway = false) {
   const can = !n.kids.length && !garden.full && !text;
   if (can && (garden.rested || anyway)) {
     $('sprouts').hidden = false; say('Pick one to keep');
-    $('brood').replaceChildren(...garden.brood(n).map((g, i) => { const b = document.createElement('button'); b.append(flower(express(g, garden.vitality), 'min(30vw,18dvh,150px)', `Choice ${i + 1}`)); b.onclick = () => grow(n, i); return b; }));
+    $('brood').replaceChildren(...garden.brood(n).map(({ g, v }, i) => { const b = document.createElement('button'); b.append(flower(express(g, v), 'min(30vw,18dvh,150px)', `Choice ${i + 1}`)); b.onclick = () => grow(n, i); return b; }));
   } else $('regrow').hidden = !can;
   const kin = n.theirs ? [n.theirs, n.tv, 'Grafted from', n.from ? `${n.from}’s flower` : 'someone’s flower'] : n.stock ? [n.stock.g, n.stock.v, 'Cut from', 'this flower'] : null;
   if (kin) { $('kin').hidden = false; $('kinPic').replaceChildren(flower(express(kin[0], kin[1]), '64px', '')); $('kinSay').textContent = `${kin[2]} ${kin[3]}`; }

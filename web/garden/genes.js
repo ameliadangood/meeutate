@@ -40,8 +40,18 @@ export function mutate(g, v = 1, first = any(plain(v))) {
   nudge(n, first, (first === 'depth' ? .24 : first === 'layers' || (first === 'fold' && v < .5) ? .26 : .14) + Math.random() * .14); nudge(n, any(SHAPE.filter(k => k !== first)), .06 + Math.random() * .14); const part = any(PARTS.filter(k => g[k])); nudge(n, part, .1 + Math.random() * .16); n[part] = Math.max(.05, n[part]); // it never fades out completely
   return tidy(n);
 }
-// Three to choose from, each changed in a different way.
-export const litter = (g, v) => plain(v).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, k]) => mutate(g, v, k));
+// How unfolded a new flower is. It stays near its parent, with an occasional leap to anywhere, and never passes `most`,
+// the tree's vitality that day. `way` is -1 for simpler, 0 for about the same, 1 for fuller.
+export const LEAP = .1;
+export function drift(v, most, way = any([-1, 1])) {
+  if (Math.random() < LEAP) return Math.random() * most;
+  return clamp(Math.abs(v + (way ? way * (.08 + Math.random() * .12) : (Math.random() - .5) * .06)), 0, most);
+}
+// Three to choose from, each changed in a different way: one leans simpler, one stays about the same, one leans fuller.
+export function litter(g, v, most) {
+  const ways = plain(1).sort(() => Math.random() - .5), kids = [-1, 0, 1].map(way => drift(v, most, way)).sort((a, b) => a - b); // the simplest choose first, since fewer changes show on them
+  return kids.map(v => ({ v, g: mutate(g, v, ways.splice(ways.findIndex(k => plain(v).includes(k)), 1)[0]) })).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
+}
 // With someone: each of your genes has a small chance of being swapped for theirs.
 // Most grafts stay close to yours. Now and then one lands on something big, like the main part or the color.
 export const CROSS = .15;
@@ -51,6 +61,8 @@ export function mix(mine, theirs, chance = CROSS) {
   if (!swapped && differ.length) { const k = any(differ); n[k] = theirs[k]; } // something always comes across
   return tidy(n);
 }
+// Complexity crosses over like any gene: usually near yours, now and then theirs.
+export const mixDepth = (mine, theirs, most) => (Math.random() < CROSS ? Math.min(theirs, most) : drift(mine, most));
 function hsl(h, s, l) { h = ((h % 1) + 1) % 1 * 12; const a = s * Math.min(l, 1 - l); return [0, 8, 4].map(n => { const k = (n + h) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }); }
 export function palette(g) {
   const turn = (g.spread - .5) * .75;
