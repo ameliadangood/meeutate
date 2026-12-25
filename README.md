@@ -8,11 +8,10 @@ It's an early experiment. An older version, with creatures instead of flowers, i
 
 ## Garden
 
-`web/garden/` is the current game: a branching tree of animated flowers, saved on the phone. Tap a flower to evolve it or share it. Alone, you pick one of three offspring, and can only make a branch longer. Scanning someone's code lets you graft onto any node, where each gene has a small chance of being swapped for theirs: you ask them a question out loud, and after 10 seconds the new flower can be revealed. Any flower can also be sent as a picture with a link, which lets someone far away graft it. Genes are everything a flower could be, and vitality is how much of that has unfolded: meeting people raises it, and quiet weeks slowly lower it. Each flower keeps the vitality it grew with, so the tree is a record. Once a week you can cut off a branch and plant it as a tree of its own, which starts an orchard. It runs at `/garden/` next to the creature test and shares its scanner and QR libraries.
+`web/garden/` is the current game: a branching tree of animated flowers, saved on the phone. Tap a flower to evolve it or share it. Alone, you pick one of three offspring, and can only make a branch longer. Scanning someone's code lets you graft onto any node, where each gene has a small chance of being swapped for theirs. Any flower can also be sent as a picture with a link, which lets someone far away graft it. Genes are everything a flower could be, and vitality is how much of that has unfolded: meeting people raises it, and quiet weeks slowly lower it. Each flower keeps the vitality it grew with, so the tree is a record. Once a week you can cut off a branch and plant it as a tree of its own, which starts an orchard. It runs at `/garden/` next to the creature test and shares its scanner and QR libraries.
 
 - `web/garden/genes.js`: a flower's genes, and how they change and mix
 - `web/garden/state.js`: what a phone remembers, the growing rules, and the code format
-- `web/garden/questions.js`: what to ask, from the creature test
 - `web/garden/picture.js`: the pictures you can send or post
 - `web/garden/flower.js`: draws a flower with WebGL, or plain petals without it
 - `web/garden/tree.js`: lays out and draws the tree

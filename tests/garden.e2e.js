@@ -33,8 +33,7 @@ const colorful = p => p.locator('#tree').evaluate(c => { const d = c.getContext(
 
 const evolve = async (p, i = 0) => { await click(p, 'Evolve'); await p.locator('#brood button').nth(i).click(); await p.locator('#inside').waitFor(); };
 const inPerson = async p => { await click(p, 'Share'); await click(p, 'Meet in person'); };
-// Skips the talking by moving the page's clock.
-const reveal = async p => { await p.evaluate(() => { const now = Date.now; Date.now = () => now() + 11000; }); await click(p, 'Reveal'); await p.getByText('Now let them scan yours').waitFor(); };
+const reveal = p => p.getByText('Now let them scan yours').waitFor();
 async function meeting() {
   const ben = await open(await phone('ben')); await ben.getByText('This flower is yours').waitFor(); await ben.waitForTimeout(1300); await fits(ben); await shot(ben, '1-start'); await whole(ben);
   for (let i = 0; i < 4; i++) { if (i === 2) { await click(ben, 'Evolve'); await ben.waitForTimeout(700); await fits(ben); await shot(ben, '18-litter'); await click(ben, 'Back'); } await evolve(ben, i % 3); }
@@ -46,9 +45,7 @@ async function meeting() {
   // Ana is new, and arrives by pointing their phone's own camera at Ben's code.
   const phoneA = await phone('ana'), ana = await open(phoneA, link); await ana.getByText('Their flower', { exact: true }).waitFor(); assert.equal(new URL(ana.url()).hash, '');
   const theirs = (await saved(ana)).pending.g; assert.equal(theirs, (await saved(ben)).nodes[1].g, 'the flower Ben chose to share'); await ana.waitForTimeout(1300); await fits(ana); await shot(ana, '6-theirs');
-  await ana.reload(); await click(ana, 'Graft onto yours'); await ana.getByText('Ask them out loud').waitFor(); const began = Date.now(); assert.match(await ana.locator('#question').textContent(), /\?$/);
-  assert.ok(await ana.locator('#reveal').isDisabled(), 'time to talk first'); await ana.waitForTimeout(3500); await fits(ana); await shot(ana, '19-asking'); const q = await ana.locator('#question').textContent(); await ana.reload(); await ana.getByText(q).waitFor(); assert.ok(await ana.locator('#reveal').isDisabled(), 'reloading does not skip it');
-  await click(ana, 'Reveal'); assert.ok(Date.now() - began > 8500, 'it waited'); await ana.getByText('Now let them scan yours').waitFor(); await ana.waitForTimeout(1300); await fits(ana); await shot(ana, '7-new');
+  await ana.reload(); await click(ana, 'Graft onto yours'); await ana.getByText('Now let them scan yours').waitFor(); await ana.waitForTimeout(1300); await fits(ana); await shot(ana, '7-new');
   const s = await saved(ana); assert.equal(s.nodes.length, 2); assert.equal(s.nodes[1].t, theirs); assert.equal(s.pending, null);
   // A second tab on the same phone, choosing a spot on the tree this time.
   const tab = await open(phoneA, link); await click(tab, 'Choose where to graft'); await tab.waitForTimeout(900); await shot(tab, '8-choose');
@@ -85,7 +82,7 @@ async function bigTree() {
   await pick(1); await click(p, 'Take a cutting'); await p.getByText('You can take your next cutting in 7 days').waitFor(); await click(p, 'Test: cut anyway'); await p.getByText('Your cutting has taken root').waitFor(); assert.equal((await saved(p)).trees.length, 3);
   await click(p, 'Orchard'); await p.waitForTimeout(500); await fits(p); await shot(p, '16-orchard'); await p.getByRole('button', { name: /^Tree 1,/ }).click(); await p.waitForTimeout(500); o = await saved(p); assert.equal(o.now, 0); await shot(p, '17-first'); const whole22 = o.trees.flat().length;
   await p.setViewportSize({ width: 320, height: 568 }); await p.locator('#tree').focus(); await p.keyboard.press('ArrowUp'); await p.keyboard.press('Enter'); await p.waitForTimeout(300); await fits(p); await inPerson(p); await p.waitForTimeout(300); await fits(p); await shot(p, '10-small');
-  await click(p, 'Test with a made-up stranger'); await p.waitForTimeout(300); await fits(p); await shot(p, '11-small-theirs'); await click(p, 'Graft onto yours'); await p.waitForTimeout(300); await fits(p); await click(p, 'Not now'); await p.getByRole('button', { name: 'Start over' }).waitFor();
+  await click(p, 'Test with a made-up stranger'); await p.waitForTimeout(300); await fits(p); await shot(p, '11-small-theirs'); await click(p, 'Not now');
   await p.reload(); await p.waitForTimeout(800); assert.equal((await saved(p)).trees.flat().length, whole22);
 }
 async function sending() {
@@ -96,7 +93,7 @@ async function sending() {
   const p = await open(a); for (let i = 0; i < 3; i++) await evolve(p, i); await click(p, 'Share'); const one = await send(p), link = one.text.split(': ')[1]; assert.equal(one.files[0][0], 'flower.jpg'); await fits(p); await shot(p, '20-send');
   await click(p, 'Copy link'); await p.getByText('Copied').waitFor(); assert.equal(await p.evaluate(() => navigator.clipboard.readText()), link);
   const q = await open(b, link); await q.getByText('This flower is for you').waitFor(); await q.waitForTimeout(1200); await fits(q); await shot(q, '21-for-you'); assert.equal((await saved(q)).pending.g, (await saved(p)).nodes[3].g);
-  await click(q, 'Graft onto yours'); await q.getByText('Something to ask them').waitFor(); await q.reload(); await click(q, 'Reveal'); await q.getByText('Share it to show them what it became').waitFor(); await q.waitForTimeout(1200); await fits(q); await shot(q, '22-became');
+  await click(q, 'Graft onto yours'); await q.getByText('Share it to show them what it became').waitFor(); await q.waitForTimeout(1200); await fits(q); await shot(q, '22-became');
   await click(q, 'Share'); const back = (await send(q)).text.split(': ')[1], tab = await open(a, back); await tab.getByText('A flower for you').waitFor(); await click(tab, 'Not now');
   await click(q, 'Back'); await click(q, 'Back to the tree'); await click(q, 'Share tree'); const tree = await send(q); assert.equal(tree.files[0][0], 'tree.jpg'); assert.ok(!tree.text.includes('#')); assert.ok(!await q.locator('#inPerson').isVisible());
   const own = await open(b, back); await own.getByText("That's one of your own flowers").waitFor(); const bad = await open(b, link.slice(0, -4)); await bad.getByText("That link didn't work").waitFor();

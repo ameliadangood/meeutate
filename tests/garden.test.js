@@ -38,9 +38,10 @@ test('alone there are three to choose from, and looking again keeps the same thr
   const s = box(), a = openGarden(s), three = a.brood(a.nodes[0]).map(encode); assert.deepEqual(openGarden(s).brood(openGarden(s).nodes[0]).map(encode), three);
   assert.equal(encode(a.evolve(a.nodes[0], 0, 2).g), three[2]); assert.equal(a.nodes[0].brood, null); assert.equal(a.brood(a.nodes[0]), null);
 });
-test('a graft survives a reload, and what opens is what was in the bud', () => {
-  const s = box(), a = openGarden(s); a.meet({ id: 'abcdefghij', g: random(), v: 1 }); assert.equal(openGarden(s).pending.sent, false); a.meet({ id: 'abcdefghij', g: random(), v: 1 }, true); assert.equal(openGarden(s).pending.sent, true); const { g, q } = a.graft(a.nodes[0]), b = openGarden(s), p = b.pending;
-  assert.deepEqual([encode(p.graft.g), p.graft.q, p.graft.n], [encode(g), q, b.nodes[0]]); const v = b.rise, kid = b.branch(p.graft.n, 0); assert.equal(encode(kid.g), encode(g)); assert.equal(kid.v, v); assert.equal(b.pending, null);
+test('a flower in hand survives a reload, even one saved while the old question was up', () => {
+  const s = box(), a = openGarden(s), g = random(); a.meet({ id: 'abcdefghij', g, v: 1 }, true); assert.equal(openGarden(s).pending.sent, true);
+  const raw = JSON.parse(s.getItem('meeutate-garden-2')); raw.pending = { ...raw.pending, on: 0, k: encode(random()), at: 1, q: 3 }; s.setItem('meeutate-garden-2', JSON.stringify(raw));
+  const b = openGarden(s); assert.equal(encode(b.pending.g), encode(g)); assert.ok(b.branch(b.nodes[0], 0)); assert.equal(b.pending, null);
 });
 test('a tree of 50 hints that it is ready, but only when a cutting is allowed', () => {
   const a = openGarden(box()); while (a.nodes.length < 49) a.evolve(a.leaves()[0], 0); assert.equal(a.ready, false); a.evolve(a.leaves()[0], 0); assert.equal(a.ready, true); assert.ok(a.evolve(a.leaves()[0], 0), 'it can keep growing');
