@@ -9,7 +9,7 @@ const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced
 let store = null; try { store = localStorage; } catch { /* blocked */ }
 const size = Number(new URLSearchParams(location.search).get('test') ?? document.documentElement.dataset.test), testing = SIZES.includes(size); if (testing) store = memory();
 const garden = openGarden(store), canvas = $('tree'), tree = makeTree(canvas, () => garden.nodes), sharp = Math.min(devicePixelRatio || 1, 2);
-let focus = null, shown = null, cutting = null, pair = null, plots = [], minis = [], parcel = null, keys = false;
+let focus = null, shown = null, cutting = null, pair = null, plots = [], minis = [], parcel = null, keys = false, soon = 0;
 
 const say = text => { $('say').textContent = text; };
 const guest = () => express(garden.pending.g, garden.pending.v);
@@ -18,6 +18,7 @@ function flower(g, size, label) { const el = document.createElement('canvas'); e
 // ---- What's on screen
 const PANELS = ['picture', 'orchard'], NAMES = ['Jo', 'Sam', 'Kit', '']; // for made-up strangers
 function clear(panel) {
+  clearTimeout(soon);
   minis = []; plots = []; shown = cutting = parcel = pair = null; say('');
   for (const p of PANELS) $(p).hidden = p !== panel;
   for (const id of ['sprouts', 'kin', 'back', 'regrow', 'gift', 'snip', 'share', 'again', 'toOrchard', 'arrive', 'sizes', 'drop', 'here', 'sheet']) $(id).hidden = true;
@@ -55,6 +56,9 @@ $('regrow').onclick = () => { if (!caughtUp()) open(shown, '', true); };
 $('here').onclick = () => {
   if (caughtUp() || !pair) return; const { sent } = garden.pending, kid = garden.branch(pair.n, pair.dir); if (!kid) return home();
   tree.grew([kid], time()); open(kid, sent ? 'Share it to show them what it became' : 'Grafted');
+  // The new flower gets a moment to itself, then today's three options sprout, unless you're busy sharing it.
+  const next = () => { if (shown !== kid || !garden.rested) return; if ($('sheet').hidden && !$('share').disabled) open(kid); else soon = setTimeout(next, 1000); };
+  soon = setTimeout(next, 4000);
 };
 $('back').onclick = () => { home(); canvas.focus({ preventScroll: true }); };
 $('drop').onclick = () => { garden.leave(); home(); };
