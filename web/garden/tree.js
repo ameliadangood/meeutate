@@ -4,7 +4,7 @@ import { draw as drawFlower } from './flower.js';
 const TAU = Math.PI * 2, UP = -Math.PI / 2, STEP = 40;
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
-const CLOSE = 30, KIN = 8, BIG = 1.6; // up close: how big the flower and its neighbors are. BIG is the most a tree is enlarged
+const CLOSE = 30, KIN = 8, BUD = 15, BIG = 1.6; // up close: how big the flower and its neighbors are. BUD is a ring opened on the tree, and BIG is the most a tree is enlarged
 const ink = (v, a) => `rgba(${v.map(x => Math.round(x * 255))},${clamp(a)})`, PALE = [.93, .95, .98];
 
 export function makeTree(canvas, getNodes) {
@@ -70,7 +70,7 @@ export function makeTree(canvas, getNodes) {
   function resize(w = canvas.clientWidth, h = canvas.clientHeight, x = Math.min(devicePixelRatio || 1, 2)) { dpr = x; box = { w, h }; canvas.width = box.w * dpr; canvas.height = box.h * dpr; fresh = true; }
   function hold() { zoom.z = clamp(zoom.z, 1, 6); zoom.x = clamp(zoom.x, box.w * (1 - zoom.z), 0); zoom.y = clamp(zoom.y, box.h * (1 - zoom.z), 0); }
 
-  function draw(t, { can = null, chosen = null, low = 110, head = 96, bare = false, near = null, sprouts = false }) {
+  function draw(t, { can = null, chosen = null, low = 110, head = 96, bare = false, near = null, sprouts = false, bloomAll = false, ghost = null }) {
     const nodes = getNodes(), floor = box.h - low, still = calm.matches;
     if (moving) { moving = settle(); if (moving) moving = settle(); }
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -79,6 +79,7 @@ export function makeTree(canvas, getNodes) {
     let R; for (let again = fresh ? 12 : 1; again--;) { // flower size and zoom depend on each other, so they settle before the first frame
     let l = -70, r = 70, top = -40, bottom = 0; R = radius();
     for (const n of nodes) { l = Math.min(l, n.x - R - 14); r = Math.max(r, n.x + R + 14); top = Math.min(top, n.y); bottom = Math.max(bottom, n.y); }
+    if (ghost) { const x = ghost.n.x + Math.cos(ghost.dir) * (size + 20), y = ghost.n.y + Math.sin(ghost.dir) * (size + 20); l = Math.min(l, x - R * .7 - 8); r = Math.max(r, x + R * .7 + 8); top = Math.min(top, y); }
     root = lerp(root, Math.max(nodes.length === 1 ? 90 : 34, 46 / fit.s), k);
     // Wide trees are drawn a little taller, to use a tall screen.
     const wide = Math.min((box.w - 16) / (r - l), BIG), lift = clamp(((floor - head) / wide - R - 10 - root) / (bottom - top), 1, 1.5), s = Math.min(wide, (floor - head) / ((bottom - top) * lift + R + 10 + root)); tall = lerp(tall, nodes.length === 1 ? 1 : lift, k); bottom *= tall;
@@ -112,24 +113,29 @@ export function makeTree(canvas, getNodes) {
       for (const extra of [9, 5]) { c.strokeStyle = ink(v.colors[1], .04); c.lineWidth = w + extra; c.stroke(); } c.strokeStyle = paint; c.lineWidth = w; c.stroke();
     }
     c.globalAlpha = 1;
+    if (ghost) { // where a graft would grow
+      const v = of(ghost.n), p = still ? 0 : Math.sin(t * 2.6), x = v.sx + Math.cos(ghost.dir) * (size + 20), y = v.sy + Math.sin(ghost.dir) * (size + 20) * tall, r = R * (.62 + .04 * p), a = Math.atan2(y - v.sy, x - v.sx);
+      c.save(); c.strokeStyle = '#ffd9a0'; c.fillStyle = '#ffd9a01f'; c.lineWidth = 2.2; c.setLineDash([5, 6]); c.lineDashOffset = still ? 0 : -t * 9; c.beginPath(); c.moveTo(v.sx, v.sy); c.lineTo(x - Math.cos(a) * r, y - Math.sin(a) * r); c.stroke(); c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); c.stroke(); c.restore();
+    }
     const flowers = [];
     for (const n of nodes) { // closed: a cut across the stem, in the flower's own colors
-      const v = of(n), goal = n.kids.length && n !== near && !(near && beside(n, near)) ? 0 : 1; v.bloom = still ? goal : t < v.born ? 0 : Math.abs(goal - v.bloom) < .01 ? goal : lerp(v.bloom, goal, .06);
+      const v = of(n), goal = n.kids.length && !bloomAll && n !== near && !(near && beside(n, near)) ? 0 : 1; v.r = lerp(v.r ?? 1, n.kids.length && bloomAll ? 0 : 1, still || !v.bloom ? 1 : .1); v.bloom = still ? goal : t < v.born ? 0 : Math.abs(goal - v.bloom) < .01 ? goal : lerp(v.bloom, goal, .06);
       const on = !can || can.includes(n), dim = on ? 1 : .3, hush = n === who || beside(n, who) ? 1 : lerp(1, .12, e);
-      if (can && on) halo(v.sx, v.sy, (n.kids.length ? 0 : R) + (chosen === n ? 44 : 28 + (still ? 0 : 4 * Math.sin(t * 3))), chosen === n ? PALE : v.colors[1], chosen === n ? .85 : .5);
+      if (can && on && !bloomAll) halo(v.sx, v.sy, (n.kids.length ? 0 : R) + (chosen === n ? 44 : 28 + (still ? 0 : 4 * Math.sin(t * 3))), chosen === n ? PALE : v.colors[1], chosen === n ? .85 : .5);
       const w = knot(v) * (chosen === n ? 1.35 : 1);
       if (v.bloom < .98) { c.save(); c.globalAlpha = dim * hush * (1 - v.bloom); c.translate(v.sx, v.sy); c.rotate(v.lean + Math.PI / 2);
       v.colors.forEach((color, i) => { c.beginPath(); c.ellipse(0, 0, w * [.84, .56, .26][i], w * [.42, .27, .12][i], 0, 0, TAU); c.fillStyle = ink(color, 1); c.fill(); });
       c.beginPath(); c.ellipse(0, 0, w * .84, w * .42, 0, 0, TAU); c.strokeStyle = ink(PALE, .55); c.lineWidth = .8; c.stroke(); c.restore(); }
-      if (v.bloom > .02) flowers.push([n, v, dim]);
+      if (v.bloom > .02 || (bloomAll && v.bloom)) flowers.push([n, v, dim]);
     }
     // Open flowers. Only a few are redrawn each frame, so a big tree stays smooth.
-    const wide1 = (r, S, most) => Math.min(most, Math.ceil(r * 2.24 * S * dpr / 48) * 48), rest = wide1(R, base.S, flowers.length < 7 ? 576 : 320); flowers.sort((a, b) => (a[0] === who) - (b[0] === who)); turn = (turn + 4) % Math.max(4, flowers.length);
+    const wide1 = (r, S, most) => Math.min(most, Math.ceil(r * 2.24 * S * dpr / 48) * 48), rest = wide1(R, base.S, flowers.length < 7 ? 576 : 320), small = wide1(BUD, base.S, 192); let fill = 10; flowers.sort((a, b) => (a[0] === who) - (b[0] === who)); turn = (turn + 4) % Math.max(4, flowers.length);
     flowers.forEach(([n, v, dim], i) => {
-      const me = n === who, by = beside(n, who), Q = me ? lerp(R, CLOSE, e) : by ? lerp(R, KIN, e) : R, x = v.sx, y = v.sy, r = Q * 1.12, X = x * S + view.x, Y = y * S + view.y, px = me ? wide1(Q, S, 864) : rest, seen = me || by ? 1 : 1 - .95 * e;
+      const me = n === who, by = beside(n, who), Q = me ? lerp(R, CLOSE, e) : by ? lerp(R, KIN, e) : lerp(BUD, R, v.r), x = v.sx, y = v.sy, r = Q * 1.12, X = x * S + view.x, Y = y * S + view.y, px = me ? wide1(Q, S, 864) : v.r < .5 ? small : rest, seen = me || by ? 1 : 1 - .95 * e;
       if (X < -r * S || X > box.w + r * S || Y < -r * S || Y > box.h + r * S) return;
       v.face ??= document.createElement('canvas');
-      if (v.face.width !== px || (!still && (me || (i - turn + flowers.length) % flowers.length < 4 || v.bloom < 1))) { if (v.face.width !== px) v.face.width = v.face.height = px; drawFlower(v.face, v.now, still ? 3 : t, still ? 1 : .15 + .85 * v.bloom); }
+      const bud = v.r < .5 && !me; if (bud && v.face.width !== px && !fill--) { fill = 0; return; } // many can open at once, so they take turns
+      if (v.face.width !== px || (!still && (me || (i - turn + flowers.length) % flowers.length < 4 || (v.bloom < 1 && !bud)))) { if (v.face.width !== px) v.face.width = v.face.height = px; drawFlower(v.face, v.now, still ? 3 : t, still || bud ? 1 : .15 + .85 * v.bloom); }
       c.globalAlpha = dim * seen * clamp(v.bloom * 3); c.drawImage(v.face, x - r, y - r, r * 2, r * 2); c.globalAlpha = 1;
       if (chosen === n) { c.strokeStyle = ink(PALE, .8); c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, Q + 3, 0, TAU); c.stroke(); }
     });

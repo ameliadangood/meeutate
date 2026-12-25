@@ -1,7 +1,7 @@
 // Everything happens on the tree. Tapping a flower moves in close, and tapping away moves back out.
 import { stranger, express } from './genes.js';
 import { draw } from './flower.js';
-import { openGarden, decodeCard, branchOf } from './state.js';
+import { openGarden, readLink, writeLink, branchOf } from './state.js';
 import { SIZES, memory, fill } from './sample.js';
 import { flowerPicture, treePicture } from './picture.js';
 import { makeTree } from './tree.js';
@@ -9,49 +9,56 @@ const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced
 let store = null; try { store = localStorage; } catch { /* blocked */ }
 const size = Number(new URLSearchParams(location.search).get('test') ?? document.documentElement.dataset.test), testing = SIZES.includes(size); if (testing) store = memory();
 const garden = openGarden(store), canvas = $('tree'), tree = makeTree(canvas, () => garden.nodes), sharp = Math.min(devicePixelRatio || 1, 2);
-let focus = null, shown = null, cutting = null, plots = [], minis = [], parcel = null, keys = false;
+let focus = null, shown = null, cutting = null, pair = null, plots = [], minis = [], parcel = null, keys = false;
 
 const say = text => { $('say').textContent = text; };
 const guest = () => express(garden.pending.g, garden.pending.v);
 function flower(g, size, label) { const el = document.createElement('canvas'); el.style.width = el.style.height = size; el.setAttribute('role', 'img'); el.setAttribute('aria-label', label); minis.push({ el, g }); return el; }
 
 // ---- What's on screen
-const PANELS = ['picture', 'orchard'];
+const PANELS = ['picture', 'orchard'], NAMES = ['Jo', 'Sam', 'Kit', '']; // for made-up strangers
 function clear(panel) {
-  minis = []; plots = []; shown = cutting = parcel = null; say('');
+  minis = []; plots = []; shown = cutting = parcel = pair = null; say('');
   for (const p of PANELS) $(p).hidden = p !== panel;
-  for (const id of ['sprouts', 'kin', 'back', 'regrow', 'gift', 'snip', 'share', 'again', 'toOrchard', 'arrive', 'sizes', 'copyLink']) $(id).hidden = true;
+  for (const id of ['sprouts', 'kin', 'back', 'regrow', 'gift', 'snip', 'share', 'again', 'toOrchard', 'arrive', 'sizes', 'drop', 'here', 'sheet']) $(id).hidden = true;
   canvas.inert = !!panel;
 }
-// The whole tree. With someone's flower in hand, it asks where to graft it.
+// The whole tree.
 function home(text) {
-  clear(); const p = garden.pending, bare = garden.nodes.length < 4;
-  $('sizes').hidden = !testing; $('gift').hidden = !p; $('share').hidden = !!p; $('share').textContent = 'Share tree'; $('again').hidden = $('arrive').hidden = !!p || testing; $('toOrchard').hidden = !!p || garden.trees.length < 2;
-  if (p) { $('theirs').replaceChildren(flower(guest(), '88px', 'Their flower')); $('giftSay').textContent = garden.nodes.length === 1 && p.sent ? 'This flower is for you. Tap yours to graft it on.' : 'Tap where you want to graft it'; }
-  say(text ?? (p ? '' : garden.full ? 'This tree is full. Press and hold a branch to cut it off.' : garden.ready ? 'Ready for a cutting. Press and hold a branch.' : bare ? 'Tap a flower to look closer' : ''));
+  if (garden.pending) return choosing();
+  clear(); $('sizes').hidden = !testing; $('share').hidden = false; $('share').textContent = 'Share tree'; $('again').hidden = $('arrive').hidden = testing; $('toOrchard').hidden = garden.trees.length < 2;
+  say(text ?? (garden.full ? 'This tree is full. Press and hold a branch to cut it off.' : garden.ready ? 'Ready for a cutting. Press and hold a branch.' : garden.nodes.length < 4 ? 'Tap a flower to look closer' : ''));
+}
+// With someone's flower in hand. Every ring opens, so you can compare them all. The one you tap is
+// shown next to theirs, and a dashed branch shows where the graft would grow.
+function choosing(n = focus && garden.nodes.includes(focus) ? focus : garden.leaves().reduce((a, b) => (b.at >= a.at ? b : a))) {
+  clear(); const p = garden.pending; focus = n; pair = { n, dir: tree.direction(n, true) };
+  $('gift').hidden = $('drop').hidden = $('here').hidden = false; $('here').disabled = garden.full;
+  $('giftSay').textContent = garden.nodes.length > 1 ? 'Tap one of yours to graft onto' : 'This flower is for you. Graft it onto yours?';
+  $('mine').replaceChildren(flower(express(n.g, n.v), 'min(30vw,17dvh,130px)', 'Your flower')); $('theirs').replaceChildren(flower(guest(), 'min(30vw,17dvh,130px)', 'Their flower')); $('theirName').textContent = p.from ? `From ${p.from}` : 'Theirs';
 }
 // Close up on one flower. If nothing has grown today, three possibilities sprout from it.
 function open(n, text = '', anyway = false) {
-  clear(); shown = focus = n; $('back').hidden = $('share').hidden = $('copyLink').hidden = false; $('copyLink').textContent = 'Copy link'; $('share').textContent = 'Share flower'; say(text);
+  clear(); shown = focus = n; $('back').hidden = $('share').hidden = false; $('share').textContent = 'Share flower'; say(text);
   const can = !n.kids.length && !garden.full && !text;
   if (can && (garden.rested || anyway)) {
-    $('sprouts').hidden = false;
-    $('brood').replaceChildren(...garden.brood(n).map((g, i) => { const b = document.createElement('button'); b.append(flower(express(g, garden.vitality), 'min(30vw,20dvh,160px)', `Choice ${i + 1}`)); b.onclick = () => grow(n, i); return b; }));
+    $('sprouts').hidden = false; say('Pick one to keep');
+    $('brood').replaceChildren(...garden.brood(n).map((g, i) => { const b = document.createElement('button'); b.append(flower(express(g, garden.vitality), 'min(30vw,18dvh,150px)', `Choice ${i + 1}`)); b.onclick = () => grow(n, i); return b; }));
   } else $('regrow').hidden = !can;
-  const kin = n.theirs ? [n.theirs, n.tv, "Someone else's flower"] : n.stock ? [n.stock.g, n.stock.v, 'What it was cut from'] : null;
-  if (kin) { $('kin').hidden = false; $('kin').replaceChildren(flower(express(kin[0], kin[1]), '64px', kin[2])); }
+  const kin = n.theirs ? [n.theirs, n.tv, 'Grafted from', n.from ? `${n.from}’s flower` : 'someone’s flower'] : n.stock ? [n.stock.g, n.stock.v, 'Cut from', 'this flower'] : null;
+  if (kin) { $('kin').hidden = false; $('kinPic').replaceChildren(flower(express(kin[0], kin[1]), '64px', '')); $('kinSay').textContent = `${kin[2]} ${kin[3]}`; }
 }
 
 // ---- Growing
 function grow(n, i) { if (caughtUp()) return; const kid = garden.evolve(n, tree.direction(n, false), i); if (kid) tree.grew([kid], time()); home(kid ? '' : undefined); canvas.focus({ preventScroll: true }); }
 $('regrow').onclick = () => { if (!caughtUp()) open(shown, '', true); };
-function graft(n) {
-  if (caughtUp()) return; const { sent } = garden.pending, kid = garden.branch(n, tree.direction(n, true)); if (!kid) return home();
+$('here').onclick = () => {
+  if (caughtUp() || !pair) return; const { sent } = garden.pending, kid = garden.branch(pair.n, pair.dir); if (!kid) return home();
   tree.grew([kid], time()); open(kid, sent ? 'Share it to show them what it became' : 'Grafted');
-}
+};
 $('back').onclick = () => { home(); canvas.focus({ preventScroll: true }); };
 $('drop').onclick = () => { garden.leave(); home(); };
-function choose(n) { if (cutting) consider(n); else if (garden.pending) graft(n); else open(n); }
+function choose(n) { if (cutting) consider(n); else if (garden.pending) choosing(n); else open(n); }
 
 // ---- Cutting: hold a branch and it lights up. Nothing happens until you say so
 function consider(n) {
@@ -74,14 +81,26 @@ function orchard() {
 const PLOT = { low: 18, head: 14, bare: true };
 $('toOrchard').onclick = orchard; $('leave').onclick = () => home();
 
-// ---- Sharing whatever you're looking at: a flower comes with a link that grafts it, a tree is just a picture
-const here = () => location.origin + location.pathname, linkTo = n => (n ? `${here()}#sent-${garden.card(n)}` : here());
-$('share').onclick = async () => {
-  if (caughtUp()) return; const n = shown, link = linkTo(n), text = `${n ? 'Graft this flower onto your tree' : 'My tree so far'}: ${link}`;
+// ---- Sharing. A tree is just a picture. A flower can go as a picture or just a link, and either lets someone graft it
+const here = () => location.origin + location.pathname, linkTo = n => (n ? `${here()}#${writeLink(garden.card(n), garden.name)}` : here());
+$('share').onclick = () => {
+  if (caughtUp()) return; if (!shown) return sendPicture(null);
+  $('sheet').hidden = false; $('nick').value = garden.name; $('asLink').textContent = 'Just the link'; $('asPicture').focus({ preventScroll: true });
+};
+const closeSheet = () => { garden.name = $('nick').value; $('sheet').hidden = true; };
+$('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
+$('nick').onkeydown = e => { if (e.key === 'Enter') $('nick').blur(); };
+async function sendPicture(n) {
+  const link = linkTo(n), text = `${n ? 'Graft this flower onto your tree' : 'My tree so far'}: ${link}`;
   $('share').disabled = true; let blob = null; try { blob = await (n ? flowerPicture(n) : treePicture(garden.nodes)); } catch { /* the link still works */ } $('share').disabled = false;
   if (!navigator.share) return preview(n, link, blob);
   const files = blob && [new File([blob], n ? 'flower.jpg' : 'tree.jpg', { type: blob.type })], all = files && { files, text };
   try { await navigator.share(all && navigator.canShare?.(all) ? all : { text }); } catch (e) { if (e.name !== 'AbortError') preview(n, link, blob); }
+}
+$('asPicture').onclick = () => { closeSheet(); sendPicture(shown); };
+$('asLink').onclick = async () => {
+  garden.name = $('nick').value; const link = linkTo(shown); if (!navigator.share) return copy($('asLink'), link);
+  try { await navigator.share({ url: link }); $('sheet').hidden = true; } catch (e) { if (e.name !== 'AbortError') copy($('asLink'), link); }
 };
 // For browsers without a share menu.
 function preview(n, link, blob) {
@@ -90,15 +109,14 @@ function preview(n, link, blob) {
 }
 async function copy(button, link) { let ok = true; try { await navigator.clipboard.writeText(link); } catch { ok = false; } button.textContent = ok ? 'Copied' : "Couldn't copy"; }
 $('copy').onclick = () => copy($('copy'), parcel.link);
-$('copyLink').onclick = () => copy($('copyLink'), linkTo(shown)); // some apps keep only the picture when you share
 $('unshare').onclick = () => { const { n } = parcel; if (n) open(n); else home(); };
 
 // ---- A flower arriving, as a link
-$('arrive').onclick = () => { if (caughtUp() || garden.full) return; garden.meet(stranger(), true); home(); };
+$('arrive').onclick = () => { if (caughtUp() || garden.full) return; garden.meet(stranger(), true, NAMES[Math.floor(Math.random() * NAMES.length)]); home(); };
 function arrive() {
   const text = location.hash.slice(1); if (!text) return false;
   history.replaceState(null, '', location.href.split('#')[0]);
-  const sent = text.startsWith('sent-'), r = garden.full ? 'full' : garden.meet(decodeCard(sent ? text.slice(5) : text), sent);
+  const { card, sent, from } = readLink(text), r = garden.full ? 'full' : garden.meet(card, sent, from);
   home(r === 'self' ? "That's one of your own flowers" : r === 'unknown' ? "That link didn't work. Ask them to send it again." : undefined); return true;
 }
 addEventListener('hashchange', arrive);
@@ -135,11 +153,11 @@ canvas.oncontextmenu = e => e.preventDefault();
 canvas.addEventListener('wheel', e => { e.preventDefault(); if (shown) return; const p = spot(e); tree.zoomBy(Math.exp(-e.deltaY * .002), p.x, p.y); }, { passive: false });
 canvas.onkeydown = e => {
   keys = true;
-  if (/^Arrow/.test(e.key)) { const n = focus ?? garden.nodes[0], q = n.parent?.kids ?? [n], i = q.indexOf(n); focus = { ArrowUp: n.kids[0], ArrowDown: n.parent, ArrowLeft: q[i - 1], ArrowRight: q[i + 1] }[e.key] ?? n; if (shown && shown !== focus) open(focus); e.preventDefault(); }
-  else if ((e.key === 'Enter' || e.key === ' ') && !shown) { choose(focus ?? garden.nodes[0]); e.preventDefault(); }
+  if (/^Arrow/.test(e.key)) { const n = focus ?? garden.nodes[0], q = n.parent?.kids ?? [n], i = q.indexOf(n); focus = { ArrowUp: n.kids[0], ArrowDown: n.parent, ArrowLeft: q[i - 1], ArrowRight: q[i + 1] }[e.key] ?? n; if (shown && shown !== focus) open(focus); else if (garden.pending) choosing(focus); e.preventDefault(); }
+  else if ((e.key === 'Enter' || e.key === ' ') && !shown) { if (garden.pending) $('here').click(); else choose(focus ?? garden.nodes[0]); e.preventDefault(); }
   else if (e.key === 'c' && !garden.pending) consider(focus ?? garden.nodes[0]);
 };
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('picture').hidden) $('unshare').click(); else if (!$('orchard').hidden) $('leave').click(); else if (shown) $('back').click(); else if (cutting) home(); else if (garden.pending) $('drop').click(); });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('sheet').hidden) closeSheet(); else if (!$('picture').hidden) $('unshare').click(); else if (!$('orchard').hidden) $('leave').click(); else if (shown) $('back').click(); else if (cutting) home(); else if (garden.pending) $('drop').click(); });
 
 // ---- Drawing
 const paint = (o, t) => { const w = Math.min(600, Math.max(40, Math.round(o.el.clientWidth * sharp))); if (o.el.width !== w) o.el.width = o.el.height = w; else if (calm.matches && o.done === o.g) return; draw(o.el, o.g, calm.matches ? 3 : t, 1); o.done = o.g; };
@@ -149,7 +167,7 @@ function frame(ms) {
   minis.forEach((m, i) => { if (!m.done || (count + i) % 3 === 0) paint(m, t); });
   if (PANELS.every(p => $(p).hidden)) {
     const top = $('gift').hidden ? $('say').textContent ? $('say').offsetTop + $('say').offsetHeight + 10 : 60 : $('gift').offsetTop + $('gift').offsetHeight + 14;
-    tree.draw(t, { can: cutting ?? (garden.pending && garden.nodes), chosen: keys && !shown ? focus : null, low: cutting ? $('snip').offsetHeight + 34 : garden.pending ? 40 : 96, head: top, near: shown, sprouts: !$('sprouts').hidden });
+    tree.draw(t, { can: cutting, chosen: pair ? pair.n : keys && !shown ? focus : null, low: cutting ? $('snip').offsetHeight + 34 : 96, head: top, near: shown, sprouts: !$('sprouts').hidden, bloomAll: !!pair, ghost: pair });
   }
   if (plots.length) plots[count % plots.length].draw(t, PLOT);
 }

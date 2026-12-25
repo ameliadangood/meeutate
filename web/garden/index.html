@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#080b1a">
@@ -17,21 +17,20 @@
 <main id="app">
 <noscript>This needs JavaScript turned on.</noscript>
 <canvas id="tree" tabindex="0" role="application" aria-label="Your tree. Use the arrow keys to move between flowers, Enter to look closer, and C to take a cutting."></canvas>
-<div id="sprouts" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="46" x2="0" y2="38"><stop offset="0" stop-color="#aebcf2" stop-opacity="0"/><stop offset="1" stop-color="#aebcf2"/></linearGradient></defs><path d="M50 47C49 39 20 42 18 30"/><path d="M50 47C50.2 38 49.9 32 50 20"/><path d="M50 47C51 39 80 42 82 30"/></svg><div id="brood"></div></div>
-<div id="kin" hidden></div>
-<button class="small" id="back" hidden>Back</button>
+<div id="sprouts" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="0" y1="46" x2="0" y2="38"><stop offset="0" stop-color="#aebcf2" stop-opacity="0"/><stop offset="1" stop-color="#aebcf2"/></linearGradient></defs><path d="M50 47C49 41 20 44 18 34"/><path d="M50 47C50.2 40 49.9 36 50 24"/><path d="M50 47C51 41 80 44 82 34"/></svg><div id="brood"></div></div>
+<div id="kin" hidden><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M17 76C17 61 27 55 38 51"/></svg><div id="kinCard"><div id="kinPic"></div><p id="kinSay"></p></div></div>
 <button class="small" id="again" hidden>Start over</button>
 <button class="small" id="toOrchard" hidden>Orchard</button>
 <nav id="sizes" aria-label="Tree size" hidden></nav>
 <p id="say" aria-live="polite"></p>
-<div class="card" id="gift" hidden><div id="theirs"></div><p id="giftSay" aria-live="polite"></p><button class="small" id="drop">Not now</button></div>
+<div class="card" id="gift" hidden><p id="giftSay" aria-live="polite"></p><div id="duo"><figure><div id="mine"></div><figcaption>Yours</figcaption></figure><span aria-hidden="true">+</span><figure><div id="theirs"></div><figcaption id="theirName"></figcaption></figure></div></div>
 <div class="card" id="snip" hidden><p id="snipSay" aria-live="polite"></p><div class="acts"><button class="act" id="keep">Not now</button><button class="act go" id="cut">Cut and plant</button></div></div>
 <button class="small" id="regrow" hidden>Test: grow again today</button>
-<button class="act go" id="share" hidden></button>
-<button class="small" id="copyLink" aria-live="polite" hidden></button>
+<div id="bar"><button class="act" id="back" hidden>Back to tree</button><button class="act" id="drop" hidden>Not now</button><button class="act go" id="share" hidden></button><button class="act go" id="here" hidden>Graft here</button></div>
 <button class="small" id="arrive" hidden>Test: get a flower</button>
 <section id="orchard" role="dialog" tabindex="-1" aria-label="Your orchard" hidden><div id="plots"></div><button class="small" id="leave">Back</button></section>
 <section id="picture" role="dialog" tabindex="-1" aria-label="Share a picture" hidden><img id="photo" alt=""><button class="act go" id="copy">Copy link</button><button class="small" id="unshare">Back</button></section>
+<div id="sheet" role="dialog" aria-label="Share this flower" hidden><div><label for="nick">From</label><input id="nick" maxlength="16" placeholder="Your nickname, if you like" autocomplete="off" enterkeyhint="done"><small>Anyone who opens the link can see this</small><button class="act go" id="asPicture">Picture</button><button class="act" id="asLink" aria-live="polite"></button><small>Some apps drop the link when you send a picture</small></div></div>
 </main>
 <script type="module" src="garden.js"></script>
 </body>

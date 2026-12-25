@@ -12,13 +12,27 @@ export function decodeCard(text) {
   return isId(id) && g && v >= 0 ? { id, g, v } : null;
 }
 
+// ---- Nicknames travel inside links, after the flower. They're optional, and whatever arrives is only ever shown as plain text.
+export const nick = s => (typeof s === 'string' ? [...s.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, 16).join('').trim() : '');
+export const encodeName = s => btoa(String.fromCharCode(...new TextEncoder().encode(nick(s)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+export function decodeName(s) { try { return nick(new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))); } catch { return ''; } }
+
+// What follows the # in a link: maybe 'sent-', then a flower, then maybe a nickname.
+export const writeLink = (card, name) => `sent-${card}${nick(name) ? '-' + encodeName(name) : ''}`;
+const LONG = 49; // a flower's code is always this long
+export function readLink(text) {
+  const sent = text.startsWith('sent-'), rest = sent ? text.slice(5) : text, tail = rest.slice(LONG);
+  return { card: tail && tail[0] !== '-' ? null : decodeCard(rest.slice(0, LONG)), sent, from: tail ? decodeName(tail.slice(1)) : '' };
+}
+
 // ---- Vitality. Meeting people raises it, someone new the most. After a few quiet days it slowly sinks, halving every three weeks.
 const DAY = 864e5, unit = v => Number.isFinite(v) && v >= 0 && v <= 1;
 export const NEW = .22, AGAIN = .06;
 export const fade = (v, days) => v * Math.pow(.5, Math.max(0, days - 3) / 21);
 const lift = (v, by) => v + (1 - v) * by;
 
-// ---- The orchard: one or more trees. Each node is { g, v, parent, kids, theirs, tv, who, stock, brood, at, dir, x, y }.
+// ---- The orchard: one or more trees. Each node is { g, v, parent, kids, theirs, tv, who, from, stock, brood, at, dir, x, y }.
+// `from` is the nickname that came with their flower, if any.
 // `v` is the vitality when the flower grew. It never changes, so old flowers keep their look.
 // `tv` is how vital their flower was that day. `stock` is what the first node of a cutting was cut from.
 // `brood` is the litter waiting to be chosen from, kept so that looking again doesn't change it.
@@ -27,9 +41,9 @@ const plant = () => ({ id: randomId(), trees: [[{ g: starter(), v: 0, parent: nu
 const short = x => +x.toFixed(4);
 function packTree(nodes) {
   const place = new Map(nodes.map((n, i) => [n, i]));
-  return nodes.map(n => ({ g: encode(n.g), v: short(n.v), p: place.get(n.parent) ?? -1, at: n.at, d: +n.dir.toFixed(3), x: Math.round(n.x), y: Math.round(n.y), ...(n.theirs && { t: encode(n.theirs), w: n.who, tv: n.tv }), ...(n.brood && { b: n.brood.map(encode) }), ...(n.stock && { s: encode(n.stock.g), sv: short(n.stock.v) }) }));
+  return nodes.map(n => ({ g: encode(n.g), v: short(n.v), p: place.get(n.parent) ?? -1, at: n.at, d: +n.dir.toFixed(3), x: Math.round(n.x), y: Math.round(n.y), ...(n.theirs && { t: encode(n.theirs), w: n.who, tv: n.tv, ...(n.from && { f: n.from }) }), ...(n.brood && { b: n.brood.map(encode) }), ...(n.stock && { s: encode(n.stock.g), sv: short(n.stock.v) }) }));
 }
-const pack = s => JSON.stringify({ id: s.id, v: short(s.v), met: s.met, cut: s.cut, grew: s.grew, now: s.now, pending: s.pending && { id: s.pending.id, g: encode(s.pending.g), v: s.pending.v, ...(s.pending.sent && { sent: 1 }) }, trees: s.trees.map(packTree) });
+const pack = s => JSON.stringify({ id: s.id, ...(s.name && { name: s.name }), v: short(s.v), met: s.met, cut: s.cut, grew: s.grew, now: s.now, pending: s.pending && { id: s.pending.id, g: encode(s.pending.g), v: s.pending.v, ...(s.pending.sent && { sent: 1 }), ...(s.pending.from && { from: s.pending.from }) }, trees: s.trees.map(packTree) });
 const num = Number.isFinite;
 function unpackTree(list) {
   const nodes = []; let earned = 0;
@@ -38,7 +52,7 @@ function unpackTree(list) {
     const g = decode(r.g), parent = nodes[r.p] ?? null, stock = decode(r.s), brood = Array.isArray(r.b) && r.b.length === 3 ? r.b.map(decode) : null;
     if (!g || (nodes.length && !parent) || ![r.at, r.d, r.x, r.y].every(num)) throw new Error('bad node');
     if (r.t) earned = lift(earned, NEW); // for trees from before flowers kept their vitality
-    const n = { g, v: unit(r.v) ? r.v : earned, parent, kids: [], theirs: r.t ? decode(r.t) : null, who: r.w ?? null, tv: unit(r.tv) ? r.tv : 1, stock: stock && { g: stock, v: unit(r.sv) ? r.sv : 1 }, brood: brood?.every(Boolean) ? brood : null, at: r.at, dir: r.d, x: r.x, y: r.y };
+    const n = { g, v: unit(r.v) ? r.v : earned, parent, kids: [], theirs: r.t ? decode(r.t) : null, who: r.w ?? null, from: nick(r.f), tv: unit(r.tv) ? r.tv : 1, stock: stock && { g: stock, v: unit(r.sv) ? r.sv : 1 }, brood: brood?.every(Boolean) ? brood : null, at: r.at, dir: r.d, x: r.x, y: r.y };
     parent?.kids.push(n); nodes.push(n);
   }
   return { nodes, earned };
@@ -47,7 +61,7 @@ function unpack(text) {
   const raw = JSON.parse(text); if (!isId(raw.id)) throw new Error('not a garden');
   const read = (raw.trees ?? [raw.nodes]).map(unpackTree), trees = read.map(r => r.nodes), g = decode(raw.pending?.g); // it used to hold a single tree
   if (!trees.length) throw new Error('no trees');
-  return { id: raw.id, trees, now: trees[raw.now] ? raw.now : 0, v: unit(raw.v) ? raw.v : read[0].earned, met: num(raw.met) ? raw.met : Date.now(), cut: num(raw.cut) ? raw.cut : 0, grew: num(raw.grew) ? raw.grew : 0, pending: g && isId(raw.pending.id) ? { id: raw.pending.id, g, v: unit(raw.pending.v) ? raw.pending.v : 1, sent: !!raw.pending.sent } : null };
+  return { id: raw.id, name: nick(raw.name), trees, now: trees[raw.now] ? raw.now : 0, v: unit(raw.v) ? raw.v : read[0].earned, met: num(raw.met) ? raw.met : Date.now(), cut: num(raw.cut) ? raw.cut : 0, grew: num(raw.grew) ? raw.grew : 0, pending: g && isId(raw.pending.id) ? { id: raw.pending.id, g, v: unit(raw.pending.v) ? raw.pending.v : 1, sent: !!raw.pending.sent, from: nick(raw.pending.from) } : null };
 }
 // A node and everything that grew from it, in an order where parents come first.
 export const branchOf = n => { const all = [n]; for (let i = 0; i < all.length; i++) all.push(...all[i].kids); return all; };
@@ -65,9 +79,9 @@ export function openGarden(store) {
   const isNew = load();
   const vitality = () => fade(state.v, (Date.now() - state.met) / DAY);
   const knows = id => id !== 'stranger00' && state.trees.some(t => t.some(o => o.who === id));
-  function grow(parent, g, v, dir, theirs = null, who = null, tv = 1) {
+  function grow(parent, g, v, dir, theirs = null, who = null, tv = 1, from = '') {
     if (tree().length >= MOST) return null;
-    const n = { g, v, parent, kids: [], theirs, who, tv, stock: null, brood: null, at: Date.now(), dir, x: parent.x, y: parent.y };
+    const n = { g, v, parent, kids: [], theirs, who, from, tv, stock: null, brood: null, at: Date.now(), dir, x: parent.x, y: parent.y };
     parent.kids.push(n); tree().push(n); return n;
   }
   return {
@@ -77,18 +91,18 @@ export function openGarden(store) {
     sync() { const text = read(); if (!text || text === last) return false; load(); return true; },
     leaves: () => tree().filter(n => !n.kids.length),
     card: n => encodeCard(state.id, n.g, n.v),
-    // Alone, only the end of a branch can grow.
-    // Alone, something can grow once a day, anywhere in the orchard.
+    get name() { return state.name ?? ''; }, set name(s) { state.name = nick(s); save(); },
+    // Alone, only the end of a branch can grow, and only once a day across the whole orchard.
     get rested() { return !state.grew || new Date(state.grew).toDateString() !== new Date().toDateString(); },
     brood(n) { if (n.kids.length) return null; if (!n.brood) { n.brood = litter(n.g, vitality()); save(); } return n.brood; },
     evolve(n, dir, pick = 0) { if (n.kids.length) return null; const kid = grow(n, this.brood(n)[pick], vitality(), dir); if (kid) { n.brood = null; state.grew = Date.now(); } save(); return kid; },
     // `sent` is for a flower that came as a link, rather than from someone standing here.
-    meet(card, sent = false) { if (!card) return 'unknown'; if (card.id === state.id) return 'self'; state.pending = { ...card, sent }; save(); return 'met'; },
+    meet(card, sent = false, from = '') { if (!card) return 'unknown'; if (card.id === state.id) return 'self'; state.pending = { ...card, sent, from: nick(from) }; save(); return 'met'; },
     leave() { state.pending = null; save(); },
     // With someone, any node can.
     branch(n, dir) { 
       const p = state.pending; if (!p) return null;
-      const v = lift(vitality(), knows(p.id) ? AGAIN : NEW), kid = grow(n, mix(n.g, p.g), v, dir, p.g, p.id, p.v);
+      const v = lift(vitality(), knows(p.id) ? AGAIN : NEW), kid = grow(n, mix(n.g, p.g), v, dir, p.g, p.id, p.v, p.from);
       if (kid) { state.pending = null; n.brood = null; state.v = v; state.met = Date.now(); }
       save(); return kid; },
     get trees() { return state.trees; }, get now() { return state.now; }, get wait() { return wait(); },
@@ -102,6 +116,6 @@ export function openGarden(store) {
       n.stock = { g: parent.g, v: parent.v }; n.parent = null;
       state.trees.push(all); state.now = state.trees.length - 1; state.cut = Date.now(); save(); return true;
     },
-    restart() { state = plant(); save(); },
+    restart() { const { name } = state; state = { ...plant(), name }; save(); },
   };
 }

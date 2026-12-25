@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { random, starter, mutate, mix, shows, encode, decode, express, folds, litter, PARTS, CROSS } from '../web/garden/genes.js';
-import { openGarden, encodeCard, decodeCard, fade, branchOf, KEY, OLD, MOST } from '../web/garden/state.js';
+import { openGarden, encodeCard, decodeCard, fade, branchOf, KEY, OLD, MOST, nick, encodeName, decodeName, readLink, writeLink } from '../web/garden/state.js';
 const box = (start = {}) => { const d = { ...start }; return { d, getItem: k => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }; };
 
 test('flowers survive being written down and read back', () => {
@@ -53,6 +53,19 @@ test('alone, something grows once a day, across the whole orchard', () => {
     a.meet({ id: 'abcdefghij', g: random(), v: 1 }); a.branch(a.nodes[0], 0); const t = real(); Date.now = () => t + 864e5; const D = Date; globalThis.Date = class extends D { constructor(...x) { super(...(x.length ? x : [t + 864e5])); } static now() { return t + 864e5; } };
     try { assert.equal(openGarden(s).rested, true); } finally { globalThis.Date = D; }
   } finally { Date.now = real; }
+});
+test('links open again, with or without a nickname, and damaged ones do not', () => {
+  for (let i = 0; i < 500; i++) {
+    const a = openGarden(box()), card = a.card(a.nodes[0]);
+    for (const name of ['', 'Zoë <b>', '-']) { const r = readLink(writeLink(card, name)); assert.ok(r.card, card); assert.equal(encode(r.card.g), encode(a.nodes[0].g)); assert.equal(r.from, name); assert.equal(r.sent, true); }
+    const old = readLink(card); assert.ok(old.card); assert.equal(old.sent, false); for (const bad of [writeLink(card, '').slice(0, -4), 'sent-' + card + 'x', 'sent-', 'x']) assert.equal(readLink(bad).card, null);
+  }
+});
+test('nicknames travel safely in links, and are kept with the graft', () => {
+  for (const name of ['Jo', 'Zoë', '小花', 'A 🌸 b', "O'Neil-_+/="]) { assert.match(encodeName(name), /^[\w-]+$/); assert.equal(decodeName(encodeName(name)), name); }
+  assert.equal(nick('  a\n\u202Eb   c  '), 'ab c'); assert.equal([...nick('🌸'.repeat(50))].length, 16); assert.equal(nick(null), ''); for (const bad of ['%%%', '_w', 'a', '']) assert.equal(typeof decodeName(bad), 'string');
+  const s = box(), a = openGarden(s); a.name = ' Amber '; assert.equal(openGarden(s).name, 'Amber'); a.meet({ id: 'abcdefghij', g: random(), v: 1 }, true, 'Jo'); assert.equal(openGarden(s).pending.from, 'Jo'); a.branch(a.nodes[0], 0); assert.equal(openGarden(s).nodes[1].from, 'Jo'); assert.equal(openGarden(s).nodes[0].from, '');
+  a.restart(); assert.equal(openGarden(s).name, 'Amber');
 });
 test('a cutting takes a whole branch, once a week, and the old tree keeps the rest', () => {
   const s = box(), a = openGarden(s), root = a.nodes[0], one = a.evolve(root, -1.2), two = a.evolve(one, -.6), three = a.evolve(two, -.4);

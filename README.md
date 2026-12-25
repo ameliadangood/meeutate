@@ -12,8 +12,8 @@ It's an early experiment. An older version, with creatures instead of flowers, i
 
 - **Look closer:** tap a flower and the view moves in. What it grew from is below it, and what grew from it is above: tap one, or drag along the stem, to go there. Tap away, or pinch out, to go back.
 - **Grow:** once a day, three possible offspring sprout from the flower you're looking at. Pick one. Alone, you can only make a branch longer.
-- **Share:** one button sends whatever you're looking at. A flower goes as a picture with a link, a tree as a picture. Some apps drop the link, so a flower's can also be copied.
-- **Graft:** opening someone's link brings their flower to your tree. Tap any spot, and each gene there has a small chance of being swapped for theirs.
+- **Share:** one button sends whatever you're looking at. A flower goes as a picture with a link, a tree as a picture. Some apps drop the link when there's a picture, so a flower can also go as just a link. An optional nickname travels inside the link, with no accounts or server.
+- **Graft:** opening someone's link brings their flower to your tree. Every ring opens so you can compare your flowers. Tap one to see it next to theirs and where the new branch would grow, then graft. Each gene has a small chance of being swapped for theirs.
 - **Cut:** once a week, press and hold a branch to plant it as its own tree. Pinch all the way out to see the orchard.
 
 Genes are everything a flower could be, and vitality is how much of that has unfolded: other people's flowers raise it, and quiet weeks slowly lower it. Each flower keeps the vitality it grew with, so the tree is a record. It runs at `/garden/` next to the creature test.
