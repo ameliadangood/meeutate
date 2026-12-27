@@ -1,6 +1,6 @@
 # meeutate
 
-A game for sparking whimsical, potentially lasting connections between people in the real world. You grow a tree of animated flowers, and meeting someone in person lets you graft theirs onto yours.
+A game for sparking whimsical, potentially lasting connections between people. You grow a tree of animated flowers, and make new ones with friends that join both your trees.
 
 **Play it:** <https://ameliadangood.github.io/meeutate/garden/>
 
@@ -8,24 +8,23 @@ It's an early experiment. An older version, with creatures instead of flowers, i
 
 ## Garden
 
-`web/garden/` is the current game: a branching tree of animated flowers, saved on the phone. Everything happens on the tree.
+`web/garden/` is the current game: a tree of animated flowers, saved on the phone. The newest flower is the biggest. Older ones shrink, fade and leave the tree.
 
-- **Look closer:** tap a flower and the view moves in. What it grew from is below it, and what grew from it is above: tap one, or drag along the stem, to go there. Tap away, or pinch out, to go back.
-- **Grow:** once a day, three possible offspring sprout from the flower you're looking at. Pick one. Alone, you can only make a branch longer.
-- **Share:** one button sends whatever you're looking at. A flower goes as a picture with a link, a tree as a picture. Some apps drop the link when there's a picture, so a flower can also go as just a link. An optional nickname travels inside the link, with no accounts or server.
-- **Graft:** opening someone's link brings their flower to your tree. Every ring opens so you can compare your flowers. Tap one to see it next to theirs and where the new branch would grow, then graft. Each gene has a small chance of being swapped for theirs.
-- **Cut:** once a week, press and hold a branch to plant it as its own tree. Pinch all the way out to see the orchard.
+- **Look closer:** tap a flower to see its family. Each flower sits above its two parents, yours and a friend's. Flowers you grew alone are small beads in between. Flowers that have left the tree still show up here.
+- **Grow alone:** once a day, choose one of three offspring of any flower on your tree.
+- **Grow with a friend:** invite a friend with one of your flowers, as a link. They choose one of theirs, the two make a new flower, and it joins their tree. They send it back, and it joins yours too. An optional nickname travels inside the link, with no accounts or server.
 
-Genes are everything a flower could be, and vitality is how much of that has unfolded: other people's flowers raise it, and quiet weeks slowly lower it. Vitality is a ceiling, not a target. A new flower is about as complex as the one it grew from, with an occasional leap, so a branch can stay simple or run wild. Alone, one of the day's three leans simpler, one stays about the same and one leans fuller. Flowers never change once grown. It runs at `/garden/` next to the creature test.
+A flower made by two takes each gene from either parent, and half the time there's a small surprise on top. Genes are everything a flower could be, and complexity is how much of that has unfolded. It stays near the parents and drifts fuller as people play.
 
 - `web/garden/genes.js`: a flower's genes, and how they change and mix
-- `web/garden/state.js`: what a phone remembers, the growing rules, and the code format
-- `web/garden/picture.js`: the pictures you can send or post
+- `web/garden/state.js`: what a phone remembers, the growing rules, and the link format
+- `web/garden/view.js`: draws the tree, a flower's family, and two flowers making another
 - `web/garden/flower.js`: draws a flower with WebGL, or plain petals without it
-- `web/garden/tree.js`: lays out and draws the tree
+- `web/garden/picture.js`: the pictures you can send or post
 - `web/garden/garden.js`: the screens
+- `web/garden/sample.js`: made-up trees and friends, for testing
 
-Buttons that start with "Test:" skip the daily and weekly limits, or bring a made-up stranger's flower. Remove them before real use. `/garden/?test=50` (or 5, 10, 25, 100, 400) opens a made-up tree of that size without touching the saved one.
+Without a server, a flower only reaches both trees if the friend sends it back, and links can be faked. Buttons that start with "Test:" skip the daily limit, or bring a made-up friend's flower. Remove them before real use. `/garden/?test=50` (or 1, 5, 10, 25, 100) opens a made-up tree of that size without touching the saved one.
 
 ## Two-phone test
 

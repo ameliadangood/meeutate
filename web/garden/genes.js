@@ -12,8 +12,8 @@ export const encode = g => GENES.map(k => Math.round(g[k] * STEPS).toString(36).
 export const decode = text => (typeof text === 'string' && text.length === GENES.length * 2 && /^[0-9a-z]+$/.test(text) ? Object.fromEntries(GENES.map((k, i) => [k, parseInt(text.slice(i * 2, i * 2 + 2), 36) / STEPS])) : null);
 // A first flower has at least three parts in it, though vitality hides most of them.
 export function starter() { let g; do g = random(); while (shows(g).filter(x => x > .25).length < 3); return g; }
-// Someone made up, for testing alone.
-export const stranger = () => ({ id: 'stranger00', g: starter(), v: Math.round(Math.random() * 30) / 35 });
+// How unfolded a flower is, kept in steps of 1/35 so it fits in a link.
+export const step = v => Math.round(clamp(v) * 35) / 35;
 
 export const folds = g => 3 + Math.floor(g.fold * 7.99);
 // How strongly each part shows. The rest stay hidden, but are still passed on.
@@ -23,7 +23,7 @@ export function shows(g) {
 }
 function nudge(g, k, by) { const d = by * (Math.random() < .5 ? -1 : 1); g[k] = k === 'hue' || k === 'heart' ? (g[k] + d + 1) % 1 : g[k] + d === clamp(g[k] + d) ? g[k] + d : g[k] - d; }
 const any = list => list[Math.floor(Math.random() * list.length)];
-// Genes are everything a flower could be. Vitality (0 to 1) is how much of that has unfolded.
+// Genes are everything a flower could be. `v`, from 0 to 1, is how much of that has unfolded.
 // Returns what to draw: at 0 just the strongest part, nearly one color, with few petals and a single layer.
 export function express(g, v) {
   const e = { ...g }, w = shows(g), rank = [...PARTS].sort((a, b) => g[b] - g[a]), ease = (a, b) => { const x = clamp((v - a) / (b - a)); return x * x * (3 - 2 * x); };
@@ -40,29 +40,24 @@ export function mutate(g, v = 1, first = any(plain(v))) {
   nudge(n, first, (first === 'depth' ? .24 : first === 'layers' || (first === 'fold' && v < .5) ? .26 : .14) + Math.random() * .14); nudge(n, any(SHAPE.filter(k => k !== first)), .06 + Math.random() * .14); const part = any(PARTS.filter(k => g[k])); nudge(n, part, .1 + Math.random() * .16); n[part] = Math.max(.05, n[part]); // it never fades out completely
   return tidy(n);
 }
-// How unfolded a new flower is. It stays near its parent, with an occasional leap to anywhere, and never passes `most`,
-// the tree's vitality that day. `way` is -1 for simpler, 0 for about the same, 1 for fuller.
+// How unfolded a flower grown alone is. It stays near its parent, with an occasional leap to anywhere.
+// `way` is -1 for simpler, 0 for about the same, 1 for fuller.
 export const LEAP = .1;
-export function drift(v, most, way = any([-1, 1])) {
-  if (Math.random() < LEAP) return Math.random() * most;
-  return clamp(Math.abs(v + (way ? way * (.08 + Math.random() * .12) : (Math.random() - .5) * .06)), 0, most);
+export function drift(v, way = any([-1, 1])) {
+  if (Math.random() < LEAP) return Math.random();
+  return clamp(Math.abs(v + (way ? way * (.08 + Math.random() * .12) : (Math.random() - .5) * .06)));
 }
 // Three to choose from, each changed in a different way: one leans simpler, one stays about the same, one leans fuller.
-export function litter(g, v, most) {
-  const ways = plain(1).sort(() => Math.random() - .5), kids = [-1, 0, 1].map(way => drift(v, most, way)).sort((a, b) => a - b); // the simplest choose first, since fewer changes show on them
+export function litter(g, v) {
+  const ways = plain(1).sort(() => Math.random() - .5), kids = [-1, 0, 1].map(way => step(drift(v, way))).sort((a, b) => a - b); // the simplest choose first, since fewer changes show on them
   return kids.map(v => ({ v, g: mutate(g, v, ways.splice(ways.findIndex(k => plain(v).includes(k)), 1)[0]) })).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
 }
-// With someone: each of your genes has a small chance of being swapped for theirs.
-// Most grafts stay close to yours. Now and then one lands on something big, like the main part or the color.
-export const CROSS = .15;
-export function mix(mine, theirs, chance = CROSS) {
-  const n = { ...mine }, differ = GENES.filter(k => theirs[k] !== mine[k]); let swapped = 0;
-  for (const k of differ) if (Math.random() < chance) { n[k] = theirs[k]; swapped++; }
-  if (!swapped && differ.length) { const k = any(differ); n[k] = theirs[k]; } // something always comes across
-  return tidy(n);
+// Two flowers make one: each gene comes from either parent, and half the time there's a small surprise on top.
+// It leans a little fuller than its parents, so flowers unfold as people play.
+export function mate(a, b) {
+  const v = step(Math.max(.1, (a.v + b.v) / 2 + (Math.random() - .42) * .3)), g = Object.fromEntries(GENES.map(k => [k, any([a, b]).g[k]]));
+  return { v, g: Math.random() < .5 ? mutate(g, v) : g };
 }
-// Complexity crosses over like any gene: usually near yours, now and then theirs.
-export const mixDepth = (mine, theirs, most) => (Math.random() < CROSS ? Math.min(theirs, most) : drift(mine, most));
 function hsl(h, s, l) { h = ((h % 1) + 1) % 1 * 12; const a = s * Math.min(l, 1 - l); return [0, 8, 4].map(n => { const k = (n + h) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }); }
 export function palette(g) {
   const turn = (g.spread - .5) * .75;
