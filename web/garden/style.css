@@ -27,7 +27,7 @@ button:disabled{opacity:.6;cursor:default}
 @keyframes come{from{opacity:0}}
 #sheet{position:absolute;inset:0;background:#0009;display:flex;align-items:flex-end;z-index:2}
 #sheet>div{width:100%;display:grid;gap:10px;background:#141b38;border:1px solid #38426a;border-bottom:0;border-radius:28px 28px 0 0;padding:20px 20px calc(var(--foot) + 8px);animation:rise .25s}
-#sheet label{font-size:17px}#sheet small{color:#b9c3df;font-size:14px}#asPicture{margin-top:8px}
+#sheet label{font-size:17px}#sheet small{color:#b9c3df;font-size:14px}#asLink{margin-top:8px}
 #sheet input{font:inherit;font-size:17px;min-height:48px;border-radius:14px;border:1px solid #4a5684;background:#0b1024;color:inherit;padding:0 14px;width:100%;-webkit-user-select:text;user-select:text}
 #sheet input::placeholder{color:#94a0c4}
 @keyframes rise{from{translate:0 40%;opacity:0}}

@@ -47,20 +47,20 @@ async function alone() {
 }
 async function together() {
   const a = await phone('ana'), b = await phone('ben'); await share(a); await share(b); const p = await open(a); await key(p, 'Enter');
-  const one = await send(p, 'Invite a friend', 'Picture', 'Ana'); assert.deepEqual(one.files[0].slice(0, 4), ['flower.jpg', 'image/jpeg', 1080, 1350]); assert.ok(one.files[0][4] > 25000, 'the picture has something in it'); await says(p, 'When they send one back'); await fits(p);
+  const one = await send(p, 'Invite a friend', 'Send link', 'Ana'); assert.deepEqual(one.files, [], 'no picture, so no app can drop the link'); assert.match(one.text, /^Mate this with one of your flowers: http.*#i1/); await says(p, 'When they send one back'); await fits(p);
   // The friend is new. They mate it with their first flower, and look away before sending it back.
   const q = await open(b, one.link); await says(q, 'From Ana. Tap one of yours'); assert.equal(new URL(q.url()).hash, ''); await q.reload(); await says(q, 'From Ana.'); await fits(q); await q.waitForTimeout(300); await shot(q, '4-invited');
   await key(q, 'Enter'); await click(q, 'Mate these two'); await says(q, 'Send it back, so it joins Ana’s tree too'); await fits(q); await q.waitForTimeout(500); await shot(q, '5-made'); const kid = await newest(q);
   await click(q, 'Back'); await q.reload(); await q.goto(one.link); await says(q, 'Ana doesn’t have this one yet'); assert.equal((await saved(q)).count, 2, 'opening it again finds what they made');
-  const two = await send(q, 'Send it back to Ana', 'Just the link', 'Ben'); await says(q, 'It joins their tree when they open it.'); assert.equal(await button(q, 'Send it back to Ana').isVisible(), false);
+  const two = await send(q, 'Send it back to Ana', 'Send link', 'Ben'); assert.deepEqual(two.files, []); assert.match(two.text, /#r1/); await says(q, 'It joins their tree when they open it.'); assert.equal(await button(q, 'Send it back to Ana').isVisible(), false);
   const p2 = await open(a, two.link); await says(p2, 'You and Ben made this'); const same = await newest(p2); assert.equal(same.g, kid.g); assert.equal(same.v, kid.v); assert.equal(same.mate.name, 'Ben'); assert.equal(same.parent, 0);
   await p.waitForFunction(() => document.querySelector('#say').textContent === 'Tap a flower to look closer', null, { timeout: 5000 }); await p2.waitForTimeout(300); await shot(p2, '6-both');
   await p2.goto(two.link); await says(p2, 'You already made this one together'); await fits(p2); await p2.goto(one.link); await says(p2, 'That’s your own flower'); await p2.goto(base + '#i1nope'); await says(p2, 'That link didn’t work'); await fits(p2); assert.equal((await saved(p2)).count, 2);
-  const tree = await send(p2, 'Share tree'); assert.equal(tree.files[0][0], 'tree.jpg'); assert.equal(tree.link, base);
+  const tree = await send(p2, 'Share tree'); assert.deepEqual(tree.files[0].slice(0, 4), ['tree.jpg', 'image/jpeg', 1080, 1350]); assert.ok(tree.files[0][4] > 25000, 'the picture has something in it'); assert.equal(tree.link, base);
 }
 async function copying() { // without a share menu
-  const c = await phone('copy', { permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { navigator.share = undefined; }); const p = await open(c); await key(p, 'Enter'); await click(p, 'Invite a friend'); await click(p, 'Just the link'); await click(p, 'Copied');
-  const link = await p.evaluate(() => navigator.clipboard.readText()); assert.match(link, /#i1/); await p.keyboard.press('Escape'); await click(p, 'Invite a friend'); await click(p, 'Picture'); await click(p, 'Copy link'); await click(p, 'Copied'); await fits(p); assert.equal(await p.evaluate(() => navigator.clipboard.readText()), link); await click(p, 'Back'); await says(p, 'Your first flower');
+  const c = await phone('copy', { permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { navigator.share = undefined; }); const p = await open(c); await key(p, 'Enter'); await click(p, 'Invite a friend'); await click(p, 'Copy link'); await fits(p); await shot(p, '13-sheet'); await click(p, 'Copied');
+  const link = await p.evaluate(() => navigator.clipboard.readText()); assert.match(link, /#i1/); await p.keyboard.press('Escape'); await says(p, 'Your first flower'); await click(p, 'Back'); await click(p, 'Share tree'); await click(p, 'Copy link'); await button(p, 'Copied').waitFor(); await fits(p); assert.equal(await p.evaluate(() => navigator.clipboard.readText()), base); await click(p, 'Back'); await button(p, 'Share tree').waitFor();
 }
 async function motion() { // with animation on, a made-up tree and its families, without touching the real one
   const c = await phone('motion', { reducedMotion: 'no-preference' }), p = await open(c), before = await p.evaluate(k => localStorage.getItem(k), KEY); await p.goto(base + '?test=50'); await p.waitForTimeout(1500); await fits(p); await shot(p, '7-tree');

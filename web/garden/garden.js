@@ -3,7 +3,7 @@ import { express } from './genes.js';
 import { draw } from './flower.js';
 import { openGarden, writeLink } from './state.js';
 import { SIZES, memory, fill, madeUp } from './sample.js';
-import { flowerPicture, treePicture } from './picture.js';
+import { treePicture } from './picture.js';
 import { makeView } from './view.js';
 const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion:reduce)'), time = () => performance.now() / 1000;
 let store = null; try { store = localStorage; } catch { /* blocked */ }
@@ -69,39 +69,38 @@ function arrive() {
 }
 addEventListener('hashchange', arrive);
 
-// ---- Sending. An invitation or a reply can go as a picture or just a link. A tree is just a picture
-const site = () => location.origin + location.pathname, WORDS = { invite: 'Mate this with one of your flowers', reply: 'We made this flower! Open it to add it to your tree', tree: 'My tree so far' };
-const linkTo = ({ kind, n }) => (kind === 'tree' ? site() : `${site()}#${writeLink(kind === 'invite' ? garden.invite(n) : garden.reply(n), garden.name)}`);
-function askHow(kind, n) { parcel = { kind, n }; $('sheet').hidden = false; $('nick').value = garden.name; $('asLink').textContent = 'Just the link'; $('asPicture').focus({ preventScroll: true }); }
+// ---- Sending. A flower goes as just a link, since some apps drop the link when there's a picture. A tree is a picture
+const site = () => location.origin + location.pathname, WORDS = { invite: 'Mate this with one of your flowers', reply: 'We made this flower! Open it to add it to your tree' };
+const linkTo = ({ kind, n }) => `${site()}#${writeLink(kind === 'invite' ? garden.invite(n) : garden.reply(n), garden.name)}`;
+function askHow(kind, n) { parcel = { kind, n }; $('sheet').hidden = false; $('nick').value = garden.name; $('asLink').textContent = navigator.share ? 'Send link' : 'Copy link'; $('asLink').focus({ preventScroll: true }); }
 const closeSheet = () => { garden.name = $('nick').value; $('sheet').hidden = true; };
 $('sheet').onclick = e => { if (e.target === $('sheet')) closeSheet(); };
 $('nick').onkeydown = e => { if (e.key === 'Enter') $('nick').blur(); };
 function sent({ kind, n }) {
-  if (kind === 'tree') return; if (kind === 'reply') garden.told(n); $('sheet').hidden = true;
+  if (kind === 'reply') garden.told(n); $('sheet').hidden = true;
   open(n, kind === 'invite' ? 'When they send one back, open it here and it joins your tree' : 'Sent. It joins their tree when they open it.');
 }
-async function sendPicture(p) {
-  const link = linkTo(p), text = `${WORDS[p.kind]}: ${link}`; let blob = null;
-  $('share').disabled = true; try { blob = await (p.kind === 'tree' ? treePicture(garden.nodes) : flowerPicture(p.n)); } catch { /* the link still works */ } $('share').disabled = false;
-  if (!navigator.share) return preview(p, link, blob);
-  const files = blob && [new File([blob], p.kind === 'tree' ? 'tree.jpg' : 'flower.jpg', { type: blob.type })], all = files && { files, text };
-  try { await navigator.share(all && navigator.canShare?.(all) ? all : { text }); sent(p); } catch (e) { if (e.name !== 'AbortError') preview(p, link, blob); }
-}
-$('share').onclick = () => { if (!caughtUp()) sendPicture({ kind: 'tree' }); };
-$('asPicture').onclick = () => { closeSheet(); sendPicture(parcel); };
 $('asLink').onclick = async () => {
   garden.name = $('nick').value; const p = parcel, link = linkTo(p);
-  if (navigator.share) try { await navigator.share({ url: link }); return sent(p); } catch (e) { if (e.name === 'AbortError') return; }
+  // The link is part of the message, so no app can keep one and drop the other.
+  if (navigator.share) try { await navigator.share({ text: `${WORDS[p.kind]}: ${link}` }); return sent(p); } catch (e) { if (e.name === 'AbortError') return; }
   if (await copy($('asLink'), link) && p.kind === 'reply') garden.told(p.n);
 };
-// For browsers without a share menu.
-function preview(p, link, blob) {
-  clear(); parcel = { ...p, link }; $('picture').hidden = false; canvas.inert = true; const old = $('photo').dataset.url; if (old) URL.revokeObjectURL(old);
-  $('photo').hidden = !blob; if (blob) $('photo').src = $('photo').dataset.url = URL.createObjectURL(blob); $('photo').alt = p.kind === 'tree' ? 'Your tree' : 'Your flower'; $('copy').textContent = 'Copy link'; $('picture').focus({ preventScroll: true });
-}
 async function copy(button, link) { let ok = true; try { await navigator.clipboard.writeText(link); } catch { ok = false; } button.textContent = ok ? 'Copied' : 'Couldn’t copy'; return ok; }
-$('copy').onclick = async () => { const p = parcel; if (await copy($('copy'), p.link) && p.kind === 'reply') garden.told(p.n); };
-$('unshare').onclick = () => { const { n } = parcel; if (n) open(n); else home(); };
+$('share').onclick = async () => {
+  if (caughtUp()) return; const text = `My tree so far: ${site()}`; let blob = null;
+  $('share').disabled = true; try { blob = await treePicture(garden.nodes); } catch { /* the link still works */ } $('share').disabled = false;
+  if (!navigator.share) return preview(blob);
+  const files = blob && [new File([blob], 'tree.jpg', { type: blob.type })], all = files && { files, text };
+  try { await navigator.share(all && navigator.canShare?.(all) ? all : { text }); } catch (e) { if (e.name !== 'AbortError') preview(blob); }
+};
+// For browsers without a share menu.
+function preview(blob) {
+  clear(); $('picture').hidden = false; canvas.inert = true; const old = $('photo').dataset.url; if (old) URL.revokeObjectURL(old);
+  $('photo').hidden = !blob; if (blob) $('photo').src = $('photo').dataset.url = URL.createObjectURL(blob); $('photo').alt = 'Your tree'; $('copy').textContent = 'Copy link'; $('picture').focus({ preventScroll: true });
+}
+$('copy').onclick = () => copy($('copy'), site());
+$('unshare').onclick = () => home();
 
 // ---- Links can open in a new tab each time, so tabs keep up with each other
 function caughtUp() { if (!garden.sync()) return false; view.reset(); home(); return true; }
