@@ -31,7 +31,7 @@ export function readLink(text) {
 // left the tree are kept only while something still on it descends from them.
 // `owed` means a friend is still waiting for this one. `brood` is that day's three choices, { day, kids }, so looking again doesn't change them.
 const today = () => new Date().toDateString(), unit = v => Number.isFinite(v) && v >= 0 && v <= 1;
-const plant = () => ({ id: randomId(), nodes: [{ s: 0, g: starter(), v: 14 / 35, parent: null, mate: null, play: null, owed: false, brood: null, at: Date.now() }], count: 1, grew: 0, guest: null, sent: [], done: [] });
+const plant = () => ({ id: randomId(), nodes: [{ s: 0, g: starter(), v: 4 / 35, parent: null, mate: null, play: null, owed: false, brood: null, at: Date.now() }], count: 1, grew: 0, guest: null, sent: [], done: [] });
 const packFlower = f => f && { ...f, g: encode(f.g) };
 const pack = s => JSON.stringify({ ...s, guest: packFlower(s.guest), sent: s.sent.map(x => ({ ...x, n: x.n.s })), nodes: s.nodes.map(n => ({ ...n, g: encode(n.g), parent: n.parent?.s ?? null, mate: packFlower(n.mate), brood: n.brood && { day: n.brood.day, kids: n.brood.kids.map(packFlower) } })) });
 function unpackFlower(f) { const g = decode(f?.g); if (!g || !unit(f.v)) throw new Error('bad flower'); return { ...f, g }; }
@@ -70,7 +70,7 @@ export function openGarden(store) {
     get name() { return state.name ?? ''; }, set name(s) { state.name = nick(s); save(); },
     // Another tab may have grown the tree. True if this one had to catch up.
     sync() { const text = read(); if (!text || text === last) return false; load(); return true; },
-    // Alone, something can grow once a day, from any flower.
+    // Alone, something can grow once a day, from any flower on the tree or in a family. The same goes for mating.
     get rested() { return !state.grew || new Date(state.grew).toDateString() !== today(); },
     brood(n) { if (n.brood?.day !== today()) { n.brood = { day: today(), kids: litter(n.g, n.v) }; save(); } return n.brood.kids; },
     grow(n, pick) { const kid = (n.brood?.kids ?? this.brood(n))[pick]; n.brood = null; state.grew = Date.now(); return add(n, kid); },

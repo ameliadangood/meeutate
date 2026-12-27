@@ -42,7 +42,7 @@ async function alone() {
   await p.reload(); await p.touchscreen.tap(180, 150); await button(p, 'Test: grow again today').waitFor(); assert.equal(await button(p, 'Grow alone').isVisible(), false, 'reloading does not help'); await fits(p); await p.keyboard.press('Escape');
   await later(p, 1); await key(p, 'ArrowDown', 'ArrowDown', 'Enter'); await says(p, 'Your first flower'); await click(p, 'Grow alone'); await choices.first().click(); assert.equal((await newest(p)).parent, 0, 'an older flower can grow too');
   await click(p, 'Test: a friend’s flower'); await says(p, 'Tap one of yours to make a new flower together.'); await fits(p); await p.waitForTimeout(300); await shot(p, '3-guest'); await click(p, 'Not now'); assert.equal((await saved(p)).guest, null);
-  await click(p, 'Test: a friend’s flower'); await key(p, 'Enter'); await fits(p); await click(p, 'Mate these two'); await says(p, 'You made this together'); assert.ok((await newest(p)).mate);
+  await click(p, 'Test: a friend’s flower'); await key(p, 'Enter'); await fits(p); await p.waitForTimeout(300); await shot(p, '3-side'); await click(p, 'Mate these two'); await says(p, 'You made this together'); assert.ok((await newest(p)).mate);
   await click(p, 'Start over'); await click(p, 'Lose this tree?'); await says(p, 'This flower is yours. Tap it.'); assert.equal((await saved(p)).nodes.length, 1);
 }
 async function together() {
@@ -65,7 +65,8 @@ async function copying() { // without a share menu
 async function motion() { // with animation on, a made-up tree and its families, without touching the real one
   const c = await phone('motion', { reducedMotion: 'no-preference' }), p = await open(c), before = await p.evaluate(k => localStorage.getItem(k), KEY); await p.goto(base + '?test=50'); await p.waitForTimeout(1500); await fits(p); await shot(p, '7-tree');
   await p.touchscreen.tap(180, 150); await button(p, 'Invite a friend').waitFor(); await p.waitForTimeout(6000); await fits(p); await shot(p, '8-family'); await key(p, 'ArrowDown'); await p.waitForTimeout(3000); await shot(p, '9-parent'); await click(p, 'Back');
-  await click(p, 'Test: a friend’s flower'); await key(p, 'Enter'); await click(p, 'Mate these two'); await p.waitForTimeout(1500); await shot(p, '10-pair'); await says(p, 'You made this together'); await click(p, '100'); await p.waitForTimeout(500); await key(p, 'Enter'); for (let i = 0; i < 40; i++) await p.keyboard.press('ArrowDown'); await p.getByText(/No longer on your tree|Your first flower/).waitFor(); await fits(p);
+  await click(p, 'Test: a friend’s flower'); await key(p, 'Enter'); await click(p, 'Mate these two'); await p.waitForTimeout(1500); await shot(p, '10-pair'); await says(p, 'You made this together'); await click(p, '100'); await p.waitForTimeout(500); await key(p, 'Enter'); for (let i = 0; i < 40; i++) await p.keyboard.press('ArrowDown'); await p.getByText(/No longer on your tree|Your first flower/).waitFor(); await fits(p); assert.ok(await button(p, 'Invite a friend').isVisible(), 'a lost ancestor can still play');
+  await click(p, 'Test: grow again today'); await p.locator('#brood button').first().click(); await button(p, 'Share tree').waitFor(); await click(p, 'Test: a friend’s flower'); await key(p, 'Enter'); await p.waitForTimeout(2500); await fits(p); await shot(p, '12-side');
   assert.equal(await p.evaluate(k => localStorage.getItem(k), KEY), before, 'the real garden is untouched');
 }
 async function plain() { // no WebGL, and a small phone

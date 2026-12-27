@@ -53,9 +53,10 @@ export function litter(g, v) {
   return kids.map(v => ({ v, g: mutate(g, v, ways.splice(ways.findIndex(k => plain(v).includes(k)), 1)[0]) })).map(k => [Math.random(), k]).sort((a, b) => a[0] - b[0]).map(([, k]) => k);
 }
 // Two flowers make one: each gene comes from either parent, and half the time there's a small surprise on top.
-// It leans a little fuller than its parents, so flowers unfold as people play.
+// Complexity comes from one parent, not the average, so simple flowers can pass their simplicity on. A gentle pull toward the
+// middle lets a new player's flowers unfold without everyone's ending up elaborate, and now and then one leaps to anywhere.
 export function mate(a, b) {
-  const v = step(Math.max(.1, (a.v + b.v) / 2 + (Math.random() - .42) * .3)), g = Object.fromEntries(GENES.map(k => [k, any([a, b]).g[k]]));
+  const from = any([a, b]).v, v = step(Math.max(.03, Math.random() < .12 ? Math.random() : from + (.5 - from) * .08 + (Math.random() - .5) * .3)), g = Object.fromEntries(GENES.map(k => [k, any([a, b]).g[k]]));
   return { v, g: Math.random() < .5 ? mutate(g, v) : g };
 }
 function hsl(h, s, l) { h = ((h % 1) + 1) % 1 * 12; const a = s * Math.min(l, 1 - l); return [0, 8, 4].map(n => { const k = (n + h) % 12; return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }); }

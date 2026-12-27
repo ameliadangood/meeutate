@@ -8,13 +8,13 @@ It's an early experiment. An older version, with creatures instead of flowers, i
 
 ## Garden
 
-`web/garden/` is the current game: a tree of animated flowers, saved on the phone. The newest flower is the biggest. Older ones shrink, fade and leave the tree.
+`web/garden/` is the current game: a tree of animated flowers, saved on the phone. The newest flower is the biggest. Older ones shrink and fade a little with each new flower, and leave the tree.
 
-- **Look closer:** tap a flower to see its family. Each flower sits above its two parents, yours and a friend's. Flowers you grew alone are small beads in between. Flowers that have left the tree still show up here.
-- **Grow alone:** once a day, choose one of three offspring of any flower on your tree.
+- **Look closer:** tap a flower to see its family. Each flower sits above its two parents, yours and a friend's. Flowers you grew alone are small beads in between. Flowers that have left the tree still show up here, and yours can grow again.
+- **Grow alone:** once a day, choose one of three offspring of any of your flowers.
 - **Grow with a friend:** invite a friend with one of your flowers, as a link. They choose one of theirs, the two make a new flower, and it joins their tree. They send it back, and it joins yours too. An optional nickname travels inside the link, with no accounts or server.
 
-A flower made by two takes each gene from either parent, and half the time there's a small surprise on top. Genes are everything a flower could be, and complexity is how much of that has unfolded. It stays near the parents and drifts fuller as people play.
+A flower made by two takes each gene from either parent, and half the time there's a small surprise on top. Genes are everything a flower could be, and complexity is how much of that has unfolded. It stays near one parent, with a gentle pull toward the middle and an occasional leap, so a new player's flowers unfold and simple ones never disappear.
 
 - `web/garden/genes.js`: a flower's genes, and how they change and mix
 - `web/garden/state.js`: what a phone remembers, the growing rules, and the link format

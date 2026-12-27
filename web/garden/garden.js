@@ -31,9 +31,9 @@ function home(text) {
 }
 // One flower and its family.
 function open(n, text) {
-  clear(); focus = n; view.look(n); view.tip(tip = null); $('back').hidden = false; const here = view.onTree(n), g = garden.guest;
-  $('play').hidden = !here; $('play').textContent = g ? 'Mate these two' : 'Invite a friend'; $('play').className = n.owed && !g ? 'act' : 'act go';
-  $('alone').hidden = !here || !!g || !garden.rested; $('regrow').hidden = !here || !!g || garden.rested;
+  clear(); focus = n; const here = view.onTree(n), g = garden.guest; view.look(n, g); view.tip(tip = null); $('back').hidden = false;
+  $('play').hidden = false; $('play').textContent = g ? 'Mate these two' : 'Invite a friend'; $('play').className = n.owed && !g ? 'act' : 'act go';
+  $('alone').hidden = !!g || !garden.rested; $('regrow').hidden = !!g || garden.rested;
   $('reply').hidden = !n.owed || !!g; $('reply').textContent = `Send it back to ${friend(n.mate)}`;
   say(text ?? (!here ? 'No longer on your tree' : n.owed && !g ? `${n.mate.name || 'Your friend'} doesn’t have this one yet` : n.parent || g ? '' : 'Your first flower'));
 }

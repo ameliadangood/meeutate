@@ -4,6 +4,7 @@ import { random, starter, mutate, mate, shows, encode, decode, express, folds, l
 import { openGarden, KEY, KEEP, nick, encodeName, decodeName, readLink, writeLink, writeInvite, writeReply } from '../web/garden/state.js';
 import { fill, madeUp, memory } from '../web/garden/sample.js';
 import { randomId } from '../web/genome.js';
+import { readFileSync } from 'node:fs';
 const box = (start = {}) => { const d = { ...start }; return { d, getItem: k => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }; };
 const code = f => encode(f.g) + f.v.toFixed(3), pair = () => [openGarden(box()), openGarden(box())];
 
@@ -12,8 +13,22 @@ test('flowers survive being written down and read back', () => {
 });
 test('a flower made by two takes about half from each, sometimes with a surprise', () => {
   const N = 4000; let mine = 0, exact = 0;
-  for (let i = 0; i < N; i++) { const a = { g: random(), v: .4 }, b = { g: random(), v: .6 }, k = mate(a, b), keys = Object.keys(a.g); mine += keys.filter(x => k.g[x] === a.g[x]).length / keys.length / N; if (keys.every(x => k.g[x] === a.g[x] || k.g[x] === b.g[x])) exact++; assert.ok(k.v >= .1 && k.v <= 1 && Math.abs(k.v - .5) < .2); assert.equal(k.v, step(k.v)); }
+  for (let i = 0; i < N; i++) { const a = { g: random(), v: .4 }, b = { g: random(), v: .6 }, k = mate(a, b), keys = Object.keys(a.g); mine += keys.filter(x => k.g[x] === a.g[x]).length / keys.length / N; if (keys.every(x => k.g[x] === a.g[x] || k.g[x] === b.g[x])) exact++; assert.ok(k.v >= 0 && k.v <= 1); assert.equal(k.v, step(k.v)); }
   assert.ok(mine > .42 && mine < .52, `mine ${mine}`); assert.ok(exact / N > .44 && exact / N < .56, `exact ${exact / N}`);
+});
+test('flowers unfold for a new player, and simple ones never disappear', () => {
+  const early = [], late = []; for (let r = 0; r < 600; r++) { let a = openGarden(box()).nodes[0]; for (let i = 1; i <= 60; i++) { a = mate(a, a); if (i <= 2) early.push(a.v); if (i > 40) late.push(a.v); } }
+  const share = (l, f) => l.filter(f).length / l.length, simple = v => v < .3, full = v => v >= .72; assert.ok(share(early, simple) > .7, 'plain at first');
+  for (const f of [simple, full]) assert.ok(share(late, f) > .13 && share(late, f) < .35, `later, a balance: ${share(late, f)}`);
+});
+test('trees and links from the first version keep working', () => {
+  const old = JSON.parse(readFileSync(new URL('./first-version.json', import.meta.url))), a = openGarden(box({ [KEY]: old.save })), was = JSON.parse(old.save); assert.equal(a.isNew, false); assert.equal(a.count, old.count);
+  assert.deepEqual(a.nodes.map(code), was.nodes.slice(-KEEP).reverse().map(n => n.g + n.v.toFixed(3))); const r = a.receive(old.reply); assert.equal(r.what, 'made'); assert.equal(r.node.mate.name, 'Ben'); assert.equal(a.nodes[0], r.node);
+  assert.equal(a.receive(old.invite).what, 'invited'); assert.equal(a.guest.name, 'Cy'); assert.ok(a.mate(a.nodes[0]).owed);
+});
+test('a flower that has left the tree can still grow and mate', () => {
+  const s = box(), a = openGarden(s), first = a.nodes[0]; let n = first; for (let i = 0; i < KEEP + 5; i++) n = a.grow(n, 0); assert.ok(!a.nodes.includes(first));
+  a.meet(madeUp()); const kid = a.mate(first); assert.equal(a.nodes[0], kid); assert.equal(kid.parent, first); assert.equal(a.grow(first, 1).parent, first); assert.equal(openGarden(s).nodes[1].parent.s, 0);
 });
 test('complexity unfolds a flower: plain at first, more of it with every step', () => {
   for (let i = 0; i < 1000; i++) {
