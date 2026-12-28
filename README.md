@@ -27,6 +27,7 @@ In a puzzle, each of the four traits comes whole from one parent, and about one 
 - `web/garden/rules.js`: how flowers mix in a puzzle, what counts as a match, and how targets are picked
 - `web/garden/puzzle.js`: a puzzle's shared tree and turns
 - `web/garden/play.js`: the puzzle's screen
+- `web/garden/layout.js`: where each flower on the shared tree goes
 - `web/garden/state.js`: what a phone remembers, the growing rules, and the link format
 - `web/garden/view.js`: draws the tree, a flower's family, and two flowers making another
 - `web/garden/flower.js`: draws a flower with WebGL, or plain petals without it

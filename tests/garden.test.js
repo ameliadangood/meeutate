@@ -5,6 +5,7 @@ import { openGarden, KEY, KEEP, nick, encodeName, decodeName, readLink, writeLin
 import { fill, madeUp, memory } from '../web/garden/sample.js';
 import { aim, brood, covers, match, petals, same } from '../web/garden/rules.js';
 import { at, first, graft, keep, kept, mate as pairUp, pool, prune, put } from '../web/garden/puzzle.js';
+import { layout } from '../web/garden/layout.js';
 import { randomId } from '../web/genome.js';
 import { readFileSync } from 'node:fs';
 const box = (start = {}) => { const d = { ...start }; return { d, getItem: k => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }; };
@@ -73,6 +74,16 @@ test('two friends take turns by link, and what they grow joins both trees', () =
   for (let i = 0; i < 16; i++) { const mine = i % 2; link = play(mine ? a : b, mine ? p : q, { how: i % 3 ? '' : 'graft' }); assert.ok(link.length < 90); assert.equal((mine ? b : a).receive(link).what, 'puzzle'); both(); assert.ok(pool(p).length <= 9); }
   link = play(b, q, { win: true }); const kid = b.nodes[0]; assert.equal(q.stage, 'won'); assert.ok(kid.owed); assert.equal(kid.parent, his); assert.equal(code(kid.mate), code(from)); assert.equal(b.reply(kid), link);
   r = a.receive(link); assert.equal(r.what, 'won'); assert.equal(code(r.node), code(kid)); assert.equal(r.node.parent, from); assert.equal(code(r.node.mate), code(his)); assert.equal(r.node.mate.name, 'Zoë'); assert.equal(r.node.owed, false); assert.deepEqual(a.receive(link), { what: 'again', node: r.node }); assert.equal(a.count, 21);
+});
+test('the shared tree keeps growing upward, however much is pruned', () => {
+  let knots = 0; for (let i = 0; i < 40; i++) {
+    const a = grown(20, 'A'), b = grown(20, 'B'); let q = b.receive(a.invite(a.nodes[0])).p, p = a.receive(play(b, q)).p;
+    for (let t = 0; t < 24; t++) {
+      const mine = !(t % 2); (mine ? b : a).receive(play(mine ? a : b, mine ? p : q, { how: t % 4 ? '' : 'graft' })); const l = layout(p.tree), on = l.filter(o => o.n.on); if (on.length < l.length) knots++;
+      for (const o of l) if (o.up) assert.ok(o.y < o.up.y - 5, 'each grows above what it came from');
+      on.forEach((x, j) => on.slice(j + 1).forEach(y => assert.ok(Math.hypot(x.x - y.x, x.y - y.y) > 45, 'flowers stay apart')));
+    }
+  } assert.ok(knots > 200, `pruned trees ${knots}`);
 });
 test('an invitation starts one puzzle with each friend who opens it', () => {
   const a = grown(8, 'A'), b = grown(8, 'B'), c = grown(1, 'C'), link = a.invite(a.nodes[0]); assert.equal(a.invite(a.nodes[0]), link, 'the same one all day'); assert.equal(a.receive(link).what, 'mine');

@@ -142,10 +142,9 @@ function frame(ms) {
   minis.forEach((m, i) => { if (!m.done || (count + i) % 3 === 0) paint(m, t); });
   if (puzzle.open || !$('list').hidden) puzzle.frame(t); else if ($('picture').hidden) view.draw(t, { low: $('foot').offsetHeight + 26, alone: !$('brood').hidden });
 }
-addEventListener('resize', () => view.resize()); view.resize();
+addEventListener('resize', () => view.resize()); view.resize(); requestAnimationFrame(frame);
 if (testing) {
   document.querySelector('main').classList.add('testing');
   const fillTo = size => { for (const b of $('sizes').children) b.setAttribute('aria-pressed', String(Number(b.textContent) === size)); for (const [g, name] of [[garden, 'Wren'], [other, 'Terry']]) { g.restart(); g.name = name; fill(g, size); } view.reset(); home(); };
   $('sizes').replaceChildren(...SIZES.map(n => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => fillTo(n); return b; })); fillTo(size); arrive();
 } else if (!arrive()) home(garden.isNew ? HELLO : undefined);
-requestAnimationFrame(frame);

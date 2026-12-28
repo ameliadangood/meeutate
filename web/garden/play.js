@@ -2,8 +2,9 @@
 import { palette, express, encode } from './genes.js';
 import { draw } from './flower.js';
 import { match } from './rules.js';
-import { FULL, at, complete, first, graft, keep, kept, mate, myTurn, pool, prune, put } from './puzzle.js';
-const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), R = 30, KNOT = 4, UP = -Math.PI / 2, calm = matchMedia('(prefers-reduced-motion:reduce)');
+import { layout, R } from './layout.js';
+import { at, complete, first, graft, keep, kept, mate, myTurn, prune, put } from './puzzle.js';
+const $ = id => document.getElementById(id), clamp = (x, a, b) => Math.max(a, Math.min(b, x)), UP = -Math.PI / 2, calm = matchMedia('(prefers-reduced-motion:reduce)');
 const looks = new WeakMap(), look = f => { let l = looks.get(f); if (!l) looks.set(f, l = { now: express(f.g, f.v) }); return l; }, css = (f, k = 0) => `rgb(${palette(look(f).now)[k].map(v => Math.round(v * 255))})`;
 const friend = p => p.them.name || 'your friend', Friend = p => p.them.name || 'Your friend';
 
@@ -17,16 +18,6 @@ export function makePlay({ garden, send, leave, stale, testing }) {
   function frame(t) { for (const c of faces) if (!c.isConnected) faces.delete(c); const l = [...faces]; for (const c of l) if (!c.done) paint(c, t); if (!calm.matches) for (let i = 0; i < Math.min(5, l.length); i++) paint(l[turn = (turn + 1) % l.length], t); }
 
   // ---- The shared tree
-  function layout() {
-    const l = p.tree.map(n => ({ n, r: n.on ? R : KNOT, lean: (n.i * 7919 % 13) / 13, kids: [] })), by = new Map(l.map(o => [o.n.i, o])); for (const o of l) { o.up = by.get(o.n.up); o.up?.kids.push(o); }
-    const set = (o, x, y, dir) => { Object.assign(o, { x, y, dir }); const m = o.kids.length; o.kids.forEach((k, i) => { const d = m === 1 ? dir + (k.lean < .5 ? -.6 : .6) : dir + (i - (m - 1) / 2) * Math.min(1.25, 2.9 / m), a = d + (UP - d) * .36, L = o.r + k.r + 14; set(k, x + Math.cos(a) * L, y + Math.sin(a) * L, a); }); };
-    const roots = l.filter(o => !o.up); roots.forEach((o, i) => set(o, i * 80, 0, UP));
-    for (let q = 0; q < 400; q++) {
-      for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) { const a = l[i], b = l[j], dx = a.x - b.x || .1, dy = a.y - b.y, d = Math.hypot(dx, dy) || .1, want = a.r + b.r + 9; if (d < want) { const f = (want - d) / d * .42; if (a.up) { a.x += dx * f; a.y += dy * f; } if (b.up) { b.x -= dx * f; b.y -= dy * f; } } }
-      for (const o of l) if (o.up) { const u = o.up, dx = o.x - u.x, dy = o.y - u.y, d = Math.hypot(dx, dy) || .1, L = o.r + u.r + 14, f = (clamp(d, L * .9, L * 2.1) - d) / d * .5; o.x += dx * f; o.y = Math.min(o.y + dy * f, 8); }
-    }
-    return l;
-  }
   function button(f, name, tap) {
     const b = document.createElement('button'); b.className = f === picked ? 'f on' : 'f'; b.append(face(f)); if (tap) b.onclick = tap; b.setAttribute('aria-label', name); b.setAttribute('aria-pressed', f === picked);
     if (hints) { const d = document.createElement('span'); d.className = 'dots'; for (const y of match(f, p.target)) { const i = document.createElement('i'); if (y) i.className = 'y'; d.append(i); } b.append(d); } return b;
@@ -36,7 +27,7 @@ export function makePlay({ garden, send, leave, stale, testing }) {
     const s = $('stage'); if (!p || s.hidden) return; const had = [...s.querySelectorAll('.f')].indexOf(document.activeElement), W = s.clientWidth, H = s.clientHeight; if (!H) return; s.replaceChildren();
     if (p.stage === 'keep') { const cols = W > H * 1.1 ? 3 : 2, rows = 6 / cols, r = Math.min(W / cols / 2 - 6, H / rows / 2 - 8, 80); p.kids.forEach((f, i) => { const b = button(f, `Offspring ${i + 1}`, () => choose(f)); place(b, W / 2 + (i % cols - (cols - 1) / 2) * (r * 2 + 14), H / 2 + (Math.floor(i / cols) - (rows - 1) / 2) * (r * 2 + 14), r); s.append(b); }); }
     else {
-      const l = layout(), left = Math.min(...l.map(o => o.x)) - R, right = Math.max(...l.map(o => o.x)) + R, top = Math.min(...l.map(o => o.y)) - R, k = Math.min(W / (right - left), (H - 14) / (R + 14 - top), 1.7), X = o => W / 2 + (o.x - (left + right) / 2) * k, Y = o => H - 8 - (R + 6 - o.y) * k;
+      const l = layout(p.tree), left = Math.min(...l.map(o => o.x)) - R, right = Math.max(...l.map(o => o.x)) + R, top = Math.min(...l.map(o => o.y)) - R, k = Math.min(W / (right - left), (H - 14) / (R + 14 - top), 1.7), X = o => W / 2 + (o.x - (left + right) / 2) * k, Y = o => H - 8 - (R + 6 - o.y) * k;
       const stem = o => { const u = o.up, x = X(o), y = Y(o), x0 = u ? X(u) : x - 6, y0 = u ? Y(u) : H, L = Math.hypot(x - x0, y - y0) * .42, d = u?.dir ?? UP, e = Math.atan2(y - y0, x - x0); return `<path d="M${x0} ${y0}C${x0 + Math.cos(d) * L} ${y0 + Math.sin(d) * L} ${x - Math.cos(e) * L} ${y - Math.sin(e) * L} ${x} ${y}" stroke="${css(o.n)}" stroke-width="${4 * Math.min(1.3, k)}" fill="none" stroke-linecap="round" opacity=".85"/>` + (o.n.on ? '' : `<circle cx="${x}" cy="${y}" r="4" fill="${css(o.n)}"/>`); };
       s.innerHTML = `<svg aria-hidden="true">${l.map(stem).join('')}</svg>`;
       for (const o of l) if (o.n.on) { const ahead = o.n.i === p.forward && p.stage !== 'prune' && p.stage !== 'forward', b = button(o.n, ahead ? 'The flower put forward' : 'A flower on the shared tree', () => choose(o.n)); place(b, X(o), Y(o), R * k); if (ahead) b.classList.add('from'); s.append(b); }
@@ -61,13 +52,13 @@ export function makePlay({ garden, send, leave, stale, testing }) {
   function big(id, f, name) { const b = $(id); if (b.f === f && b.name === name && b.of === p) return; Object.assign(b, { f, name, of: p }); b.replaceChildren(); if (f) b.append(face(f)); else { const e = document.createElement('div'); e.className = 'empty'; b.append(e); } const s = document.createElement('span'); s.textContent = name; b.append(s); b.disabled = !f; }
   const say = text => { $('puzzleSay').textContent = text; };
   function show(text) {
-    const s = p.stage, own = s === 'first' || grafting, over = pool(p).length > FULL, mine = garden().bag(p).some(f => !p.used.includes(encode(f.g))), fresh = p.draft?.kind === 'graft', done = complete(p);
-    big('target', p.target, 'The target'); const three = own || s === 'mate'; big('from', at(p, p.forward) ?? null, s === 'first' ? 'Sent to you' : 'Put forward'); $('from').hidden = !three; $('top').className = three ? 'three' : ''; big('look', picked, picked ? (s === 'mate' && !grafting ? 'Its mate' : 'This one') : three ? 'Tap a flower' : 'Tap one to compare');
+    const s = p.stage, own = s === 'first' || grafting, mine = garden().bag(p).some(f => !p.used.includes(encode(f.g))), fresh = p.draft?.kind === 'graft', done = complete(p);
+    big('target', p.target, 'The target'); const three = own || ['mate', 'send', 'sent'].includes(s); big('from', at(p, p.forward) ?? null, s === 'first' ? 'Sent to you' : 'Put forward'); $('from').hidden = !three; $('top').className = three ? 'three' : ''; big('look', picked, picked ? (s === 'mate' && !grafting ? 'Its mate' : 'This one') : three ? 'Tap a flower' : 'Tap one to compare');
     const pooled = done ? 'The gene pool is complete' : 'Something is still missing from the gene pool';
     say(text ?? (grafting ? `Choose a flower to graft. It’s your whole turn, and ${friend(p)} mates it next` : { first: 'Choose one of yours to mate with it', mate: `Choose a mate for the ringed flower. ${pooled}`, keep: 'Keep one', prune: 'The tree is full. Prune one', forward: `Put one forward for ${friend(p)} to mate`, send: p.draft?.won ? '' : fresh ? 'Grafted. Send it, so they can take their turn' : 'Your turn is done. Send it, so they can take theirs', sent: `Waiting for ${friend(p)}. ${pooled}`, won: '' }[s]));
     $('go').textContent = grafting ? 'Graft it' : { first: 'Mate these two', mate: 'Mate these two', keep: 'Keep it', prune: 'Prune it', forward: 'Put it forward', send: `Send it to ${friend(p)}`, sent: `Send it again` }[s] ?? ''; $('go').disabled = !picked && myTurn(p); $('go').className = s === 'sent' ? 'act' : 'act go';
     $('graft').hidden = !(grafting || (s === 'mate' && mine)); $('graft').textContent = grafting ? 'Back' : 'Graft instead'; $('close').hidden = false; $('close').textContent = myTurn(p) ? 'Later' : 'Your tree'; $('hints').hidden = !testing; $('hints').textContent = hints ? 'Test: hide hints' : 'Test: show hints';
-    $('own').hidden = !own; $('stage').hidden = own; drawOwn(); drawStage(); if (over && s !== 'prune') throw new Error('the tree is over full');
+    $('own').hidden = !own; $('stage').hidden = own; drawOwn(); drawStage();
   }
 
   // ---- Turns

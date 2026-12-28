@@ -5,6 +5,11 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
+import { openGarden } from '../web/garden/state.js';
+import { fill, memory } from '../web/garden/sample.js';
+import { encode } from '../web/garden/genes.js';
+import { same } from '../web/garden/rules.js';
+import * as puzzle from '../web/garden/puzzle.js';
 const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 const root = new URL('../web/', import.meta.url).pathname, shots = process.argv[2], TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
@@ -57,6 +62,8 @@ async function together() {
   await q.locator('#own .f').first().click(); await fits(q); await click(q, 'Mate these two'); await says(q, 'Keep one'); await fits(q); await q.waitForTimeout(500); await shot(q, '5-litter');
   const kids = async () => (await saved(q)).puzzles[0].kids?.map(k => k.g), six = await kids(); assert.equal(six.length, 6); await q.reload(); await click(q, 'Your turn in a puzzle'); await says(q, 'Keep one'); assert.deepEqual(await kids(), six);
   await keepOne(q, false); await says(q, 'Put one forward for Ana'); await q.locator('#stage .f').last().click(); await fits(q); await q.waitForTimeout(300); await shot(q, '6-forward'); await click(q, 'Put it forward');
+  // Tapping another flower now is only a closer look, so the one going to Ana stays in view.
+  const going = (await saved(q)).puzzles[0].forward; await q.locator('#stage .f:not(.from)').first().click(); await q.locator('#from').getByText('Put forward').waitFor(); await button(q, 'This one').waitFor(); await fits(q); assert.equal((await saved(q)).puzzles[0].forward, going);
   // Backing out of the sheet doesn't count as sending. The nickname is only asked for once.
   await click(q, 'Send it to Ana'); await q.locator('#nick').waitFor(); await fits(q); await q.keyboard.press('Escape'); assert.equal((await saved(q)).puzzles[0].stage, 'send'); await click(q, 'Send it to Ana'); await q.locator('#nick').fill('Ben'); await click(q, 'Send the link');
   await q.waitForFunction(() => window.sent); let link = await q.evaluate(() => { const s = window.sent.text; window.sent = null; return s; }); assert.ok(link.split('#')[1].length < 160); await says(q, 'Waiting for Ana'); await fits(q);
@@ -66,6 +73,16 @@ async function together() {
   link = (await send(p2, 'Send it to Ben', 'Just the link')).link; await says(p2, 'It joins their tree when they open it.'); await q.goto(link); await says(q, 'You grew it together in 2 tries'); await fits(q); const same = await newest(q); assert.equal(same.g, kid.g); assert.equal(same.mate.name, 'Ana'); assert.equal(same.parent, 0); await click(q, 'See your tree'); await fits(q);
   await q.goto(link); await says(q, 'You already made this one together'); await p2.goto(one.link); await says(p2, 'That’s your own flower'); await p2.goto(base + '#i1nope'); await says(p2, 'That link didn’t work'); await fits(p2); assert.equal((await saved(p2)).count, 2);
   const tree = await send(p2, 'Share tree'); assert.equal(tree.files[0][0], 'tree.jpg'); assert.equal(tree.link, base);
+}
+// A full tree that grows the target has ten flowers, since a win doesn't prune. It has to open from a link too.
+async function crowded() {
+  const kept = memory(), a = openGarden(kept), b = openGarden(memory()); for (const g of [a, b]) fill(g, 20); a.name = 'Ana'; b.name = 'Ben';
+  const { at, first, graft, keep, pool } = puzzle, unused = (g, p) => g.bag(p).find(f => !p.used.includes(encode(f.g))); let q = b.receive(a.invite(a.nodes[0])).p; q.root = b.nodes[0]; first(q, b.nodes[0]); keep(q, q.kids.findIndex(k => !same(k, q.target))); puzzle.put(q, pool(q)[0]); b.played(q);
+  let p = a.receive(b.turnLink(q)).p; for (let mine = true; pool(p).length < 9; mine = !mine) { const [g, x, h] = mine ? [a, p, b] : [b, q, a]; graft(x, unused(g, x)); g.played(x); h.receive(g.turnLink(x)); }
+  if (q.stage !== 'mate') { puzzle.mate(p, pool(p).find(n => n.i !== p.forward)); keep(p, p.kids.findIndex(k => !same(k, p.target))); puzzle.prune(p, pool(p).find(n => !puzzle.kept(p, n))); puzzle.put(p, pool(p)[0]); a.played(p); b.receive(a.turnLink(p)); }
+  p.stage = 'sent'; a.save(); puzzle.mate(q, pool(q).find(n => n !== at(q, q.forward))); q.kids[0] = { g: q.target.g, v: q.target.v }; keep(q, 0); b.played(q); assert.equal(pool(q).length, 10);
+  const c = await phone('crowded'), t = await open(c); await t.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, kept.getItem(KEY)]); await t.goto('about:blank'); await t.goto(`${base}#${b.turnLink(q)}`);
+  await says(t, 'You grew it'); await fits(t); await t.waitForFunction(() => [...document.querySelectorAll('#over canvas')].filter(c => c.done).length === 2); await shot(t, '14-crowded'); assert.equal((await newest(t)).g, encode(b.nodes[0].g)); await click(t, 'See your tree'); await fits(t);
 }
 async function copying() { // without a share menu
   const c = await phone('copy', { permissions: ['clipboard-read', 'clipboard-write'] }); await c.addInitScript(() => { navigator.share = undefined; }); const p = await open(c); await key(p, 'Enter'); await click(p, 'Invite a friend'); await click(p, 'Just the link'); await click(p, 'Copied');
@@ -88,5 +105,5 @@ async function plain() { // no WebGL, and a small phone
   const p = await open(c); await p.goto(base + '?test=25'); await p.waitForTimeout(300); assert.ok(await colorful(p) > 20); await fits(p); await key(p, 'Enter'); await fits(p); await p.waitForTimeout(300); await shot(p, '11-small'); await p.locator('#alone, #regrow').filter({ visible: true }).click(); await fits(p); await click(p, 'Back'); await click(p, 'Back'); await click(p, 'Test: an invitation'); await p.locator('#own').click({ position: { x: 160, y: 40 } }); await fits(p); await click(p, 'Mate these two'); await fits(p); await p.waitForTimeout(400); await shot(p, '13-small');
 }
 let failed = false; const guard = setTimeout(() => { console.error('took too long'); process.exit(1); }, 110000);
-try { await Promise.all([alone(), together(), copying(), motion(), plain()]); assert.deepEqual(errors, []); console.log('garden: all checks passed'); }
+try { await Promise.all([alone(), together(), crowded(), copying(), motion(), plain()]); assert.deepEqual(errors, []); console.log('garden: all checks passed'); }
 catch (e) { console.error(e, errors); failed = true; } finally { clearTimeout(guard); await Promise.all(browsers.map(b => b.close())); server.close(); process.exitCode = failed ? 1 : 0; }
