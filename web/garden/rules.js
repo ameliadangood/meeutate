@@ -60,29 +60,32 @@ export function brood(a, b, target, size = 6) {
   const l = [], wins = f => same(f, target);
   for (let q = 0; l.length < size; q++) {
     let kid = cross(a, b, q < 40 ? .2 : 1); if (q > 120) kid = twist(kid); if (q > 300) { l.push(kid); continue; }
-    if (same(a, kid) || same(b, kid)) continue; const twin = l.findIndex(f => alike(f, kid)); if (twin < 0) l.push(kid); else if (wins(kid) && !wins(l[twin])) l[twin] = kid;
+    if (same(a, kid) || same(b, kid)) continue; const twins = l.filter(f => alike(f, kid)); if (twins.length && (!wins(kid) || l.some(wins))) continue;
+    for (const f of twins) l.splice(l.indexOf(f), 1); l.push(kid);
   }
-  return l;
+  return l.map(f => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(([, f]) => f);
 }
 
 // ---- The target. Its four traits come from two to four flowers across both trees. The flower that was sent always gives at least one,
 // and neither tree has all four, so each player is needed. When two flowers give everything, the right pick can win on the first try.
+// Returns { g, v, many }, where `many` is how many flowers it came from.
 // `mine` is the inviter's flowers that came with the invitation, the one sent first. `theirs` is the invited friend's tree.
 export const MIX = [.6, .3, .1]; // how often the traits come from two, three or four flowers
 export function aim(mine, theirs, mix = MIX) {
   const [sent] = mine, all = [...mine, ...theirs], x = Math.random(), most = x < mix[0] ? 2 : x < mix[0] + mix[1] ? 3 : 4;
-  for (const easy of [false, true]) for (let many = Math.min(most, all.length); many > 1; many--) { // with too few flowers it settles for fewer, and then for one that looks a bit like a flower you have
+  // With too few flowers it settles for fewer. With very similar ones, it accepts a target that looks a bit like a flower you have, and then one that a single tree could grow.
+  for (const ease of [0, 1, 2]) for (let many = Math.min(most, all.length); many > 1; many--) {
     const found = [], start = performance.now();
     for (let q = 0; q < 2000 && found.length < 60 && performance.now() - start < (found.length ? 250 : 700); q++) {
-      const from = [sent, any(theirs)]; while (from.length < many) { const f = any(all); if (!from.includes(f)) from.push(f); }
+      const from = ease > 1 ? [any(mine)] : [sent, any(theirs)]; while (from.length < many) { const f = any(all); if (!from.includes(f)) from.push(f); }
       const give = [...from, ...Array.from({ length: 4 - many }, () => any(from))].map(f => [Math.random(), f]).sort((a, b) => a[0] - b[0]).map(l => l[1]), to = combine(...give);
-      if (!give.every((f, i) => match(f, to)[i]) || covers(mine, to) || covers(theirs, to) || (!easy && all.some(f => alike(f, to)))) continue;
+      if (!give.every((f, i) => match(f, to)[i]) || (ease < 2 && (covers(mine, to) || covers(theirs, to))) || all.some(f => (ease ? same : alike)(f, to))) continue;
       if (many > 2 && theirs.some(f => covers([sent, f], to))) continue; // two would have been enough
       found.push([murky(to, all), to]);
     }
     if (found.length) return { ...found.sort((a, b) => a[0] - b[0])[0][1], many };
   }
-  return { ...twist(combine(sent, theirs[0], sent, theirs[0])), many: 2 }; // the two are nearly the same flower, so it takes a surprise
+  let to; do to = twist(sent); while (all.some(f => same(f, to))); return { ...to, many: 1 }; // every flower is nearly the same, so only a surprise could grow it, and the first litter has it
 }
 // How many flowers look right for a trait and don't count. Targets with fewer are clearer. A near color misleads the most.
 function murky(to, all) {

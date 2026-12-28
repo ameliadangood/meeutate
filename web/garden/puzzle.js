@@ -28,7 +28,7 @@ export const invited = o => begin({ me: 1, stage: 'first', ...o }, o.start);
 // ---- Playing your turn. Each returns nothing, and changes the stage.
 export function first(p, f) { p.used.push(encode(f.g)); const n = plant(p, f, 0); p.draft = { kind: 'first', mate: n.i, graft: plain(f) }; breed(p, n); }
 export function mate(p, n) { p.draft = { kind: 'mate', mate: n.i }; breed(p, n); }
-function breed(p, n) { p.tries++; p.kids = brood(at(p, p.forward), n, p.target); p.stage = 'keep'; }
+function breed(p, n) { p.tries++; p.kids = brood(at(p, p.forward), n, p.target); if (p.target.many === 1 && !p.kids.some(k => same(k, p.target))) p.kids[Math.floor(Math.random() * p.kids.length)] = plain(p.target); p.stage = 'keep'; }
 export function graft(p, f) { p.used.push(encode(f.g)); p.forward = plantGraft(p, f).i; p.draft = { kind: 'graft', graft: plain(f) }; crowded(p); }
 export function keep(p, k) { const kid = p.kids[k]; plantKid(p, kid, p.draft.mate); p.kids = null; p.draft.kid = plain(kid); if (same(kid, p.target)) { p.draft.won = true; end(p); p.stage = 'won'; } else crowded(p); }
 const crowded = p => { if (pool(p).length > FULL) p.stage = 'prune'; else if (p.draft.kind === 'graft') end(p); else p.stage = 'forward'; };

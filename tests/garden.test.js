@@ -84,16 +84,16 @@ test('a puzzle is saved at every step, so looking away never deals a new litter'
   const again = openGarden(s), q = again.puzzles[0]; assert.equal(q.stage, 'keep'); assert.deepEqual(q.kids.map(code), p.kids.map(code)); assert.equal(code(q.target), target); assert.equal(q.root, again.nodes[1]); keep(q, q.kids.findIndex(k => !same(k, q.target))); again.played(q); put(q, pool(q)[0]); again.played(q);
   assert.equal(a.receive(again.turnLink(q)).what, 'puzzle'); assert.equal(openGarden(s).puzzles[0].stage, 'send');
 });
-test('a target needs both players, never exists already, and can always be reached', () => {
-  const many = {}; let fast = 0; for (let i = 0; i < 120; i++) {
-    const a = grown(15), b = grown(i % 4 ? 15 : 1), r = readLink(a.invite(a.nodes[i % 5])), to = aim(r.flowers, b.nodes); many[to.many] = (many[to.many] ?? 0) + 1;
-    assert.ok(!covers(r.flowers, to) && !covers(b.nodes, to)); assert.ok(![...r.flowers, ...b.nodes].some(f => same(f, to))); if (b.count > 1) { assert.ok(covers([...r.flowers, ...b.nodes], to)); assert.ok(match(r.flowers[0], to).some(Boolean), 'the flower that was sent always helps'); }
-    if (b.nodes.some(n => covers([r.flowers[0], n], to))) fast++;
-  } assert.ok(many[2] > 50 && many[3] > 12, JSON.stringify(many)); assert.ok(fast > 50, 'many can be won in one try');
+test('a target takes both players, never exists already, and can always be reached', () => {
+  const many = {}, N = 2500; let fast = 0, helped = 0; for (let i = 0; i < N; i++) {
+    const a = grown(i % 3 ? 6 : 1), b = grown([12, 4, 1, 1][i % 4]), mine = readLink(a.invite(a.nodes[i % a.count])).flowers, to = aim(mine, b.nodes), all = [...mine, ...b.nodes]; many[to.many] = (many[to.many] ?? 0) + 1;
+    assert.ok(!all.some(f => same(f, to))); assert.ok(to.many === 1 || covers(all, to), 'the flowers have everything it needs'); if (!covers(mine, to) && !covers(b.nodes, to) && match(mine[0], to).some(Boolean)) helped++; if (b.nodes.some(n => covers([mine[0], n], to))) fast++;
+  } assert.ok(helped / N > .98, `both needed ${helped / N}`); assert.ok(many[2] > N * .5 && many[3] > N * .1 && (many[1] ?? 0) < N * .01, JSON.stringify(many)); assert.ok(fast > N * .45, 'many can be won in one try');
+  const [a, b] = pair(), twin = { g: a.nodes[0].g, v: a.nodes[0].v }; Object.assign(b.nodes[0], twin); const p = b.receive(a.invite(a.nodes[0])).p; first(p, b.nodes[0]); assert.ok(p.kids.some(k => same(k, p.target)), 'even two of the same flower can win');
 });
-test('offspring are all different, and the right pair always grows the target', () => {
-  let won = 0, all = 0; for (let i = 0; i < 60; i++) { const a = grown(10), b = grown(10), f = a.nodes[0], to = aim([f], b.nodes, [1, 0, 0]), n = b.nodes.find(n => covers([f, n], to)), l = brood(f, n, to); assert.equal(l.length, 6); l.forEach((k, x) => { assert.ok(!same(k, f) && !same(k, n)); assert.ok(l.every((o, y) => x === y || !same(k, o))); }); all++; if (l.some(k => same(k, to))) won++; }
-  assert.ok(won > 5 && won <= all);
+test('offspring are all different, and the right pair usually grows the target', () => {
+  let won = 0, all = 0; for (let i = 0; i < 1500; i++) { const f = madeUp(), l0 = [madeUp(), madeUp(), madeUp()], to = aim([f], l0, [1, 0, 0]), n = l0.find(n => covers([f, n], to)); if (!n) continue; const l = brood(f, n, to); assert.equal(l.length, 6); l.forEach((k, x) => { assert.ok(!same(k, f) && !same(k, n)); assert.ok(l.every((o, y) => x === y || !same(k, o))); }); all++; if (l.some(k => same(k, to))) won++; }
+  assert.ok(all > 1400 && won / all > .25, `won ${won} of ${all}`);
 });
 test('petals match exactly up to six, and within two from seven on', () => {
   for (let x = 3; x <= 10; x++) for (let y = 3; y <= 10; y++) assert.equal(petals(x, y), x === y || (x > 6 && y > 6 && Math.abs(x - y) <= 2), `${x} and ${y}`);
