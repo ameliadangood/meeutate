@@ -18,14 +18,21 @@
 <noscript>This needs JavaScript turned on.</noscript>
 <canvas id="tree" tabindex="0" role="application" aria-label="Your tree. Use the up and down arrow keys to move between flowers, and Enter to look closer."></canvas>
 <div id="brood" hidden></div>
-<button class="small" id="arrive" hidden>Test: a friend’s flower</button>
+<button class="small" id="arrive" hidden>Test: an invitation</button>
+<button class="small" id="games" hidden></button>
 <button class="small" id="again" hidden>Start over</button>
 <nav id="sizes" aria-label="Tree size" hidden></nav>
-<div class="card" id="gift" hidden><div id="theirs"></div><p id="giftSay" aria-live="polite"></p></div>
 <div id="foot"><p id="say" aria-live="polite"></p><button class="act go" id="reply" hidden></button><button class="small" id="regrow" hidden>Test: grow again today</button>
-<div id="bar"><button class="act" id="back" hidden>Back</button><button class="act" id="alone" hidden>Grow alone</button><button class="act" id="drop" hidden>Not now</button><button class="act go" id="play" hidden></button><button class="act" id="share" hidden>Share tree</button></div></div>
+<div id="bar"><button class="act" id="back" hidden>Back</button><button class="act" id="alone" hidden>Grow alone</button><button class="act go" id="play" hidden>Invite a friend</button><button class="act" id="share" hidden>Share tree</button></div></div>
 <section id="picture" role="dialog" tabindex="-1" aria-label="Share a picture" hidden><img id="photo" alt=""><button class="act go" id="copy">Copy link</button><button class="small" id="unshare">Back</button></section>
-<div id="sheet" role="dialog" aria-label="Send this flower" hidden><div><label for="nick">From</label><input id="nick" maxlength="16" placeholder="Your nickname, if you like" autocomplete="off" enterkeyhint="done"><small>Anyone who opens the link can see this</small><button class="act go" id="asPicture">Picture</button><button class="act" id="asLink" aria-live="polite"></button><small>Some apps drop the link when you send a picture</small></div></div>
+<div id="sheet" role="dialog" aria-label="Send this flower" hidden><div><label for="nick">From</label><input id="nick" maxlength="16" placeholder="Your nickname, if you like" autocomplete="off" enterkeyhint="done"><small>Anyone who opens the link can see this</small><button class="act go" id="asPicture">Picture</button><button class="act" id="asLink" aria-live="polite"></button><small id="pictureNote">Some apps drop the link when you send a picture</small></div></div>
+<section id="puzzle" tabindex="-1" aria-label="A flower puzzle" hidden><div id="board">
+<div id="top"><button id="target"></button><button id="from" hidden></button><button id="look"></button></div>
+<p id="puzzleSay" aria-live="polite"></p><div id="stage"></div><div id="own" role="group" aria-label="Your own flowers" hidden></div>
+<div id="moves"><button class="act go" id="go"></button><div><button class="small" id="graft" hidden></button><button class="small" id="close"></button><button class="small" id="hints" hidden></button></div></div>
+</div><div id="over" role="dialog" aria-modal="true" aria-label="A closer look" hidden></div></section>
+<section id="list" aria-label="Your puzzles" hidden></section>
+<p id="toast" role="status" hidden></p>
 </main>
 <script type="module" src="garden.js"></script>
 </body>

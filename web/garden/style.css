@@ -12,12 +12,10 @@ button:disabled{opacity:.6;cursor:default}
 .act{min-height:50px;border-radius:25px;border:1px solid #4a5684;background:#121834;padding:8px 14px}
 .go{background:#e8ecf6;color:#0a0e20;border-color:#e8ecf6;font-weight:600}
 #sizes{position:absolute;top:var(--top);right:8px;display:flex}
-#again,#arrive{position:absolute;top:var(--top);right:8px}#arrive{right:auto;left:8px}.testing #arrive{top:calc(var(--top) + 44px)}
+#again,#arrive,#games{position:absolute;top:var(--top);right:8px}#arrive,#games{right:auto;left:8px}#games{color:#ffd9a0}.testing #arrive{top:calc(var(--top) + 44px)}.testing #games{top:calc(var(--top) + 88px)}
 #foot{position:absolute;bottom:calc(var(--foot) + 4px);left:12px;right:12px;display:grid;justify-items:center;gap:10px;pointer-events:none}#foot button{pointer-events:auto}
 #say{margin:0;padding:0 8px;text-align:center;font-size:18px;text-wrap:balance;text-shadow:0 0 10px #080b1a,0 0 4px #080b1a}#say:empty{display:none}
 #bar{display:flex;gap:8px;justify-content:center}#foot .act{white-space:nowrap}
-.card{position:absolute;left:16px;right:16px;max-width:420px;margin:auto;display:flex;align-items:center;gap:12px;background:#10162eee;border:1px solid #38426a;border-radius:28px;padding:12px}.card p{margin:0;flex:1;text-wrap:balance;overflow-wrap:anywhere}
-#gift{top:calc(var(--top) + 2px)}
 #brood{position:absolute;inset:0;pointer-events:none}
 #brood button{position:absolute;pointer-events:auto;border:0;background:none;padding:0;border-radius:50%;translate:-50% -50%;top:62%;left:18%;animation:sprout .7s .15s cubic-bezier(.2,1.4,.4,1) both}
 #brood button:nth-child(2){left:50%;animation-delay:.25s}#brood button:nth-child(3){left:82%;animation-delay:.35s}
@@ -25,7 +23,7 @@ button:disabled{opacity:.6;cursor:default}
 #sizes button{border:0;background:none;padding:0;min-width:44px;min-height:44px;display:grid;place-items:center;color:#b9c3df;border-radius:22px}
 #sizes [aria-pressed=true]{background:#e8ecf6;color:#0a0e20}
 @keyframes come{from{opacity:0}}
-#sheet{position:absolute;inset:0;background:#0009;display:flex;align-items:flex-end;z-index:2}
+#sheet{position:absolute;inset:0;background:#0009;display:flex;align-items:flex-end;z-index:4}
 #sheet>div{width:100%;display:grid;gap:10px;background:#141b38;border:1px solid #38426a;border-bottom:0;border-radius:28px 28px 0 0;padding:20px 20px calc(var(--foot) + 8px);animation:rise .25s}
 #sheet label{font-size:17px}#sheet small{color:#b9c3df;font-size:14px}#asPicture{margin-top:8px}
 #sheet input{font:inherit;font-size:17px;min-height:48px;border-radius:14px;border:1px solid #4a5684;background:#0b1024;color:inherit;padding:0 14px;width:100%;-webkit-user-select:text;user-select:text}
@@ -35,5 +33,23 @@ section{position:absolute;inset:0;background:linear-gradient(#070a18,#101a38 60%
 #photo{height:min(60dvh,108vw,520px);aspect-ratio:4/5;border-radius:24px;border:1px solid #2a3358;flex:none;-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
 #picture .act{min-width:220px}
 :focus-visible{outline:2px solid #ffd9a0;outline-offset:2px}
+
+#puzzle{padding:0;gap:0;overflow:hidden;z-index:2}#puzzle canvas{width:100%;height:100%;pointer-events:none}
+#board{width:100%;flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;padding:var(--top) 12px calc(var(--foot) - 8px)}#board>*{flex:none}
+#board button:not(.act):not(.small){background:none;border:0;padding:0;min-width:0}
+#top{--d:calc(min(23dvh,170px) - 22px);display:grid;grid-template-columns:1fr 1fr;height:min(23dvh,170px)}#top.three{--d:min(23dvh - 22px,148px,29vw);grid-template-columns:repeat(3,1fr)}
+#top button{display:flex;flex-direction:column;align-items:center;justify-content:end;opacity:1}#top canvas{width:var(--d);height:var(--d)}#top span{font-size:14px;color:#b9c3df}
+#top .empty{border:2px dashed #39446c;border-radius:50%;height:calc(var(--d)*.7);width:calc(var(--d)*.7);margin:auto}
+#puzzleSay{margin:0;min-height:46px;display:grid;place-content:center;text-align:center;text-wrap:balance}
+#board>#stage{flex:1;position:relative;min-height:0}#board svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#board .f{position:absolute;translate:-50% -50%;border-radius:50%}.f canvas{scale:1.12}.f.on::after,.f.from::before{content:"";position:absolute;inset:-4px;border:2px solid #e8ecf6;border-radius:50%}.f.from::before{border:2px dashed #ffd9a0;inset:-5px}.f.used canvas{opacity:.12}
+.dots{position:absolute;left:50%;bottom:-3px;translate:-50%;display:flex;gap:3px;background:#080b1ad9;padding:3px 5px;border-radius:8px;pointer-events:none}.dots i{width:6px;height:6px;border-radius:50%;background:#39446c}.dots .y{background:#ffd9a0}
+#board>#own{flex:1;position:relative;min-height:0;overflow:hidden auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 28px),#0000);mask-image:linear-gradient(#000 calc(100% - 28px),#0000);margin:0 -12px}#own svg{inset:0 0 auto}
+#moves{display:grid;justify-items:center;gap:2px}#moves .act{padding:8px 24px}
+#over{position:absolute;inset:0;background:#080b1af5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:20px}
+#over p{margin:0;max-width:34ch;text-wrap:balance}#over .title{font-size:26px;font-weight:600;line-height:1.15}#over figure{margin:0;color:#b9c3df;font-size:14px}#over canvas{width:min(62vw,34dvh,300px);height:auto;aspect-ratio:1;margin:auto}
+#over .two{display:flex;justify-content:center}#over .two canvas{width:min(44vw,34dvh,250px)}
+#toast{position:absolute;z-index:5;left:50%;translate:-50%;bottom:calc(var(--foot) + 128px);margin:0;background:#e8ecf6;color:#0a0e20;border-radius:20px;padding:8px 16px;width:max-content;max-width:90%}
+#list{justify-content:safe center;z-index:1}#list>button:not(.act){display:flex;align-items:center;gap:14px;width:min(100%,360px);background:#10162e;border:1px solid #38426a;border-radius:28px;padding:10px 16px;text-align:left;flex:none}#list canvas{width:64px;height:64px;flex:none}#list span{min-width:0;overflow-wrap:anywhere}#list small{display:block;color:#b9c3df;font-size:14px}
 
 @media (prefers-reduced-motion:reduce){#brood *,#sheet>div{animation:none!important}}

@@ -30,7 +30,7 @@ for (let i = 0; i < 24; i++) {
 }
 
 export function makeView(canvas, getNodes) {
-  const c = canvas.getContext('2d'); let W = 1, H = 1, dpr = 1, spots = new Map(), family = new Map(), goals = new Map(), open = 0, focus = null, guest = null, pairing = null, turn = 0, snap = true, tip = null;
+  const c = canvas.getContext('2d'); let W = 1, H = 1, dpr = 1, spots = new Map(), family = new Map(), goals = new Map(), open = 0, focus = null, pairing = null, turn = 0, snap = true, tip = null;
   const unit = head => Math.min(W, (H - head + TOP) * .62);
   function place(n, age, head) {
     const u = unit(head), p = PLACES[age]; return { x: W / 2 + (n.s % 2 ? 1 : -1) * p.x * u, y: head + p.y * u, r: p.r * u, a: p.a };
@@ -46,14 +46,13 @@ export function makeView(canvas, getNodes) {
   }
   // A family: each flower sits above its two parents, side by side. Your line sways from one side to the other as pairs join.
   function pedigree(low) {
-    const u = unit(TOP), R = u * (guest ? .2 : .25), y0 = TOP + R, under = guest ? 24 : 0, room = H - low - (y0 + R) - under, size = q => .88 ** Math.max(0, q.pairs - 1) * (q.bead ? .42 : 1), at = new Map();
+    const u = unit(TOP), R = u * .25, y0 = TOP + R, room = H - low - (y0 + R), size = q => .88 ** Math.max(0, q.pairs - 1) * (q.bead ? .42 : 1), at = new Map();
     let all, s; for (let most = LINE; most > 2; most--) { all = lineage(focus, most); s = Math.min(u * .27, room / all.slice(1).reduce((sum, q) => sum + size(q), .2)); if (s > u * .17) break; } // fewer generations when there are many beads
-    if (guest) at.set(guest, { x: W / 2 + u * .235, y: y0, r: R, a: 1, side: 0 }); // side by side, while you decide if they belong together
-    let y = y0 + R + under + s * .2, x = guest ? W / 2 - u * .235 : W / 2, side = !guest && focus.s % 2 ? 1 : -1, first = true; // your family stays under your flower
+    let y = y0 + R + s * .2, x = W / 2, side = focus.s % 2 ? 1 : -1, first = true;
     all.forEach((q, k) => {
       if (!k) return at.set(q.n, { x, y: y0, r: R, a: 1 });
       const big = s * size(q), kid = all[k - 1].n, a = 1 - Math.max(0, q.pairs - 1) * .11, r = Math.min(big * .43, u * .12), row = y + big / 2;
-      if (kid.mate) { const from = x, mid = first && from === W / 2; x = W / 2 - side * u * (mid ? .13 : first && guest ? .02 : .075); at.set(kid.mate, { x: W / 2 + side * u * (mid ? .13 : first && guest ? .25 : clamp(Math.abs(2 * from - x - W / 2) / u, .2, .25)), y: row, r, a, side }); side = -side; first = false; }
+      if (kid.mate) { const from = x, mid = first && from === W / 2; x = W / 2 - side * u * (mid ? .13 : .075); at.set(kid.mate, { x: W / 2 + side * u * (mid ? .13 : clamp(Math.abs(2 * from - x - W / 2) / u, .2, .25)), y: row, r, a, side }); side = -side; first = false; }
       at.set(q.n, { x, y: row, r, a, gap: q.gap }); y += big;
     });
     return at;
@@ -112,17 +111,16 @@ export function makeView(canvas, getNodes) {
   return {
     resize(w = canvas.clientWidth, h = canvas.clientHeight, x = Math.min(devicePixelRatio || 1, 2)) { W = w; H = h; dpr = x; canvas.width = W * dpr; canvas.height = H * dpr; snap = true; },
     // After the saved tree is read again, everything is a new object.
-    reset() { spots.clear(); family.clear(); goals.clear(); open = 0; focus = guest = pairing = null; snap = true; },
-    // With a friend's flower in hand, it's shown beside yours.
-    look(n, friend = null) { focus = n; guest = friend; }, tip(n) { tip = n; },
+    reset() { spots.clear(); family.clear(); goals.clear(); open = 0; focus = pairing = null; snap = true; },
+    look(n) { focus = n; }, tip(n) { tip = n; },
     enter(n, spot) { spots.set(n, { ...spot, a: 1 }); family.clear(); goals.clear(); open = 0; },
-    pair(a, b, kid, done) { const from = family.get(a) ?? spots.get(a) ?? { x: W / 2, y: H, r: 0 }, other = family.get(guest) ?? { x: W * 1.4, y: H * .43, r: unit(TOP) * .2 }; pairing = { a, b, kid, done, from: { ...from }, other: { ...other }, t: null, p: 0 }; focus = guest = null; family.clear(); goals.clear(); open = 0; },
+    pair(a, b, kid, done) { const from = family.get(a) ?? spots.get(a) ?? { x: W / 2, y: H, r: 0 }, other = { x: W * 1.4, y: H * .43, r: unit(TOP) * .2 }; pairing = { a, b, kid, done, from: { ...from }, other: { ...other }, t: null, p: 0 }; focus = null; family.clear(); goals.clear(); open = 0; },
     get busy() { return !!pairing; },
     onTree(n) { const age = getNodes().indexOf(n); if (age < 0) return false; const p = place(n, age, TOP); return p.a > .03 && p.y - p.r < H; },
     at(n) { const q = focus ? family.get(n) : spots.get(n)?.at; return q && { x: q.x, y: q.y, r: q.r }; },
     near(x, y) { let best = null, d = 1.15; for (const [n, q] of shown()) { const v = Math.hypot(q.x - x, q.y - y) / Math.max(q.r, 24); if (v < d) { d = v; best = n; } } return best; },
     // `head` and `low` are what the page covers at the top and bottom. `alone` hides the family while you choose what grows.
-    draw(t, { head = TOP, low = 96, alone = false, ring = false } = {}) {
+    draw(t, { head = TOP, low = 96, alone = false } = {}) {
       const list = getNodes().filter(n => n !== pairing?.kid), still = calm.matches;
       c.setTransform(dpr, 0, 0, dpr, 0, 0); const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#070a18'); g.addColorStop(.6, '#101a38'); g.addColorStop(1, '#080b1a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
       moveTree(list, head, t); moveFamily(list, low); if (pairing) pairing.p = (t - (pairing.t ??= t)) / (still ? .8 : 3.4);
@@ -132,7 +130,7 @@ export function makeView(canvas, getNodes) {
         if (!family.size) turn = (turn + 3) % list.length;
         for (let i = list.length; i--;) {
           const n = list[i], q = spots.get(n).at; if (family.has(n) || pairing?.a === n) continue;
-          if (ring || tip === n) { c.globalAlpha = (tip === n ? 1 : .55 * q.a) * back; c.strokeStyle = '#ffd9a0'; c.lineWidth = tip === n ? 2.5 : 1.5; c.beginPath(); c.arc(q.x, q.y, q.r + 3 + (still ? 0 : Math.sin(t * 3) * 1.5), 0, TAU); c.stroke(); }
+          if (tip === n) { c.globalAlpha = back; c.strokeStyle = '#ffd9a0'; c.lineWidth = 2.5; c.beginPath(); c.arc(q.x, q.y, q.r + 3 + (still ? 0 : Math.sin(t * 3) * 1.5), 0, TAU); c.stroke(); }
           bloom(n, q, q.a * back, t, !family.size && (!i || (i - turn + list.length) % list.length < 3));
         }
       }

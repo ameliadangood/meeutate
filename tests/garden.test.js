@@ -1,12 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { random, starter, mutate, mate, shows, encode, decode, express, folds, litter, drift, step } from '../web/garden/genes.js';
+import { random, starter, mutate, settle, mate, shows, encode, decode, express, folds, litter, drift, step } from '../web/garden/genes.js';
 import { openGarden, KEY, KEEP, nick, encodeName, decodeName, readLink, writeLink, writeInvite, writeReply } from '../web/garden/state.js';
 import { fill, madeUp, memory } from '../web/garden/sample.js';
+import { aim, brood, covers, match, petals, same } from '../web/garden/rules.js';
+import { at, first, graft, keep, kept, mate as pairUp, pool, prune, put } from '../web/garden/puzzle.js';
 import { randomId } from '../web/genome.js';
 import { readFileSync } from 'node:fs';
 const box = (start = {}) => { const d = { ...start }; return { d, getItem: k => d[k] ?? null, setItem: (k, v) => { d[k] = v; } }; };
 const code = f => encode(f.g) + f.v.toFixed(3), pair = () => [openGarden(box()), openGarden(box())];
+const grown = (size, name) => { const g = openGarden(memory()); fill(g, size); g.name = name; return g; };
+// Plays one turn for whoever's turn it is. `how` can be 'graft'. Never picks a winner unless told to.
+function play(g, p, { how, win = false, from = g.nodes[0] } = {}) {
+  if (p.stage === 'first') { p.root = from; first(p, from); } else if (how === 'graft') graft(p, g.bag(p).find(f => !p.used.includes(encode(f.g)))); else pairUp(p, pool(p).find(n => n.i !== p.forward));
+  if (p.stage === 'keep') { const i = p.kids.findIndex(k => same(k, p.target) === win); if (win && i < 0) p.kids[0] = { g: p.target.g, v: p.target.v }; keep(p, Math.max(0, i)); }
+  if (p.stage === 'prune') prune(p, pool(p).find(n => !kept(p, n))); if (p.stage === 'forward') put(p, pool(p).at(-1));
+  g.played(p); return g.turnLink(p);
+}
 
 test('flowers survive being written down and read back', () => {
   for (let i = 0; i < 3000; i++) { const a = random(); for (const g of [a, starter(), mutate(a), mate({ g: a, v: .5 }, { g: random(), v: .1 }).g]) { assert.deepEqual(decode(encode(g)), g); assert.ok(Object.values(g).every(v => v >= 0 && v < 1)); assert.ok(shows(g).filter(Boolean).length <= 3); } }
@@ -23,17 +33,19 @@ test('flowers unfold for a new player, and simple ones never disappear', () => {
 });
 test('trees and links from the first version keep working', () => {
   const old = JSON.parse(readFileSync(new URL('./first-version.json', import.meta.url))), a = openGarden(box({ [KEY]: old.save })), was = JSON.parse(old.save); assert.equal(a.isNew, false); assert.equal(a.count, old.count);
-  assert.deepEqual(a.nodes.map(code), was.nodes.slice(-KEEP).reverse().map(n => n.g + n.v.toFixed(3))); const r = a.receive(old.reply); assert.equal(r.what, 'made'); assert.equal(r.node.mate.name, 'Ben'); assert.equal(a.nodes[0], r.node);
-  assert.equal(a.receive(old.invite).what, 'invited'); assert.equal(a.guest.name, 'Cy'); assert.ok(a.mate(a.nodes[0]).owed);
+  const x = v => { const t = Math.min(1, v / .7); return .4 + .6 * t * t * (3 - 2 * t); }, drawn = n => folds({ fold: decode(n.g).fold * x(n.v) }), but = g => encode({ ...g, fold: 0 });
+  a.nodes.forEach((n, i) => { const o = was.nodes.slice(-KEEP).reverse()[i]; assert.equal(but(n.g), but(decode(o.g))); assert.equal(n.v, o.v); assert.equal(folds(n.g), drawn(o), 'it shows as many petals as before'); });
+  const r = a.receive(old.reply); assert.equal(r.what, 'made'); assert.equal(r.node.mate.name, 'Ben'); assert.equal(a.nodes[0], r.node);
+  const o = a.receive(old.invite); assert.equal(o.what, 'puzzle', 'an old invitation starts a puzzle'); assert.equal(o.p.them.name, 'Cy'); play(a, o.p); assert.equal(o.p.stage, 'send');
 });
 test('a flower that has left the tree can still grow and mate', () => {
   const s = box(), a = openGarden(s), first = a.nodes[0]; let n = first; for (let i = 0; i < KEEP + 5; i++) n = a.grow(n, 0); assert.ok(!a.nodes.includes(first));
-  a.meet(madeUp()); const kid = a.mate(first); assert.equal(a.nodes[0], kid); assert.equal(kid.parent, first); assert.equal(a.grow(first, 1).parent, first); assert.equal(openGarden(s).nodes[1].parent.s, 0);
+  const kid = a.mate(first, madeUp()); assert.equal(a.nodes[0], kid); assert.equal(kid.parent, first); assert.equal(a.grow(first, 1).parent, first); assert.equal(openGarden(s).nodes[1].parent.s, 0);
 });
 test('complexity unfolds a flower: plain at first, more of it with every step', () => {
   for (let i = 0; i < 1000; i++) {
     const g = starter(), count = v => shows(express(g, v)).filter(x => x > .01).length; let last = 0;
-    assert.equal(count(0), 1); assert.ok(folds(express(g, 0)) <= 6); assert.ok(express(g, 0).layers < .05);
+    assert.equal(count(0), 1); assert.equal(folds(express(g, 0)), folds(g), 'petals never change'); assert.ok(express(g, 0).layers < .05);
     for (let v = 0; v <= 1; v += .05) { assert.ok(count(v) >= last); last = count(v); } assert.equal(last, 3);
     assert.equal(shows(express(g, 0)).indexOf(1), shows(g).indexOf(1), 'the same part leads throughout'); assert.ok(Object.values(express(g, Math.random())).every(x => x >= 0 && x <= 1));
   }
@@ -50,43 +62,63 @@ test('alone there are three to choose from, and looking again keeps the same thr
   a.nodes[0].brood.day = 'yesterday'; const kid = a.grow(a.nodes[0], 2); assert.equal(code(kid), fresh[2], 'you get the one you saw, even past midnight'); assert.equal(kid.mate, null); assert.equal(a.nodes[0], kid, 'newest first'); assert.equal(kid.parent.brood, null);
 });
 test('alone, something grows once a day, and playing does not use it up', () => {
-  const s = box(), a = openGarden(s); a.meet(madeUp()); a.mate(a.nodes[0]); assert.equal(a.rested, true); a.grow(a.nodes[0], 0); assert.equal(a.rested, false); assert.equal(openGarden(s).rested, false);
+  const s = box(), a = openGarden(s); a.mate(a.nodes[0], madeUp()); assert.equal(a.rested, true); a.grow(a.nodes[0], 0); assert.equal(a.rested, false); assert.equal(openGarden(s).rested, false);
   const D = Date, t = D.now() + 864e5; globalThis.Date = class extends D { constructor(...x) { super(...(x.length ? x : [t])); } static now() { return t; } }; try { assert.equal(openGarden(s).rested, true); } finally { globalThis.Date = D; }
 });
-test('two links put the same flower on both trees, each with its own family', () => {
-  const [a, b] = pair(); a.name = 'Amber'; b.name = 'Zoë'; const from = a.nodes[0], his = b.nodes[0];
-  assert.equal(b.receive(writeLink(a.invite(from), a.name)).what, 'invited'); assert.equal(b.guest.name, 'Amber'); assert.equal(code(b.guest), code(from));
-  const kid = b.mate(his); assert.equal(b.guest, null); assert.equal(kid.owed, true); assert.equal(kid.parent, his); assert.equal(code(kid.mate), code(from));
-  const back = writeLink(b.reply(kid), b.name), r = a.receive(back); b.told(kid); assert.equal(kid.owed, false);
-  assert.equal(r.what, 'made'); assert.equal(code(r.node), code(kid), 'the same flower'); assert.equal(r.node.parent, from); assert.equal(code(r.node.mate), code(his)); assert.equal(r.node.mate.name, 'Zoë'); assert.equal(r.node.owed, false); assert.equal(a.nodes[0], r.node);
-  assert.deepEqual(a.receive(back), { what: 'again', node: r.node }, 'a reply only counts once'); assert.equal(a.count, 2);
+test('two friends take turns by link, and what they grow joins both trees', () => {
+  const a = grown(20, 'Amber'), b = grown(20, 'Zoë'), from = a.nodes[3], his = b.nodes[2]; let { what, p: q, fresh } = b.receive(writeLink(a.invite(from), a.name)); assert.equal(what, 'puzzle'); assert.ok(fresh); assert.equal(q.them.name, 'Amber'); assert.equal(code(at(q, 0)), code(from));
+  let link = play(b, q, { from: his }), r = a.receive(writeLink(link, b.name)), p = r.p; assert.equal(r.what, 'puzzle'); assert.equal(p.them.name, 'Zoë'); const both = () => assert.deepEqual([p.tree, p.forward, p.turn, p.tries, code(p.target)], [q.tree, q.forward, q.turn, q.tries, code(q.target)]); both();
+  assert.ok(a.receive(link).old, 'opening it again changes nothing'); both(); assert.equal(b.receive(link).what, 'for them'); assert.equal(grown(3).receive(link).what, 'not yours');
+  link = play(a, p, { how: 'graft' }); assert.equal(p.stage, 'send', 'a graft is the whole turn'); assert.equal(at(p, p.forward).i, 3, 'and puts that flower forward'); assert.equal(p.tries, 1); assert.equal(b.receive(link).theirs, 'graft'); both();
+  for (let i = 0; i < 16; i++) { const mine = i % 2; link = play(mine ? a : b, mine ? p : q, { how: i % 3 ? '' : 'graft' }); assert.ok(link.length < 90); assert.equal((mine ? b : a).receive(link).what, 'puzzle'); both(); assert.ok(pool(p).length <= 9); }
+  link = play(b, q, { win: true }); const kid = b.nodes[0]; assert.equal(q.stage, 'won'); assert.ok(kid.owed); assert.equal(kid.parent, his); assert.equal(code(kid.mate), code(from)); assert.equal(b.reply(kid), link);
+  r = a.receive(link); assert.equal(r.what, 'won'); assert.equal(code(r.node), code(kid)); assert.equal(r.node.parent, from); assert.equal(code(r.node.mate), code(his)); assert.equal(r.node.mate.name, 'Zoë'); assert.equal(r.node.owed, false); assert.deepEqual(a.receive(link), { what: 'again', node: r.node }); assert.equal(a.count, 21);
 });
-test('an invitation works once for each friend, and for many friends', () => {
-  const [a, b] = pair(), c = openGarden(box()), link = a.invite(a.nodes[0]); assert.equal(a.invite(a.nodes[0]), link, 'the same one all day');
-  b.receive(link); const kid = b.mate(b.nodes[0]); assert.deepEqual(b.receive(link), { what: 'again', node: kid }, 'opening it again finds what you made'); assert.equal(b.guest, null);
-  c.receive(link); const other = c.mate(c.nodes[0]); assert.equal(a.receive(b.reply(kid)).what, 'made'); assert.equal(a.receive(c.reply(other)).what, 'made'); assert.equal(a.count, 3);
-  assert.equal(a.receive(link).what, 'mine'); assert.equal(b.receive(b.reply(kid)).what, 'my reply'); assert.equal(c.receive(b.reply(kid)).what, 'not yours'); assert.equal(c.count, 2);
+test('an invitation starts one puzzle with each friend who opens it', () => {
+  const a = grown(8, 'A'), b = grown(8, 'B'), c = grown(1, 'C'), link = a.invite(a.nodes[0]); assert.equal(a.invite(a.nodes[0]), link, 'the same one all day'); assert.equal(a.receive(link).what, 'mine');
+  const q = b.receive(link).p, r = c.receive(link).p; assert.equal(b.receive(link).p, q); assert.equal(b.puzzles.length, 1); const one = play(b, q), two = play(c, r); assert.equal(a.receive(one).what, 'puzzle'); assert.equal(a.receive(two).what, 'puzzle'); assert.equal(a.puzzles.length, 2);
+  const next = play(a, a.puzzles[0]); assert.equal(c.receive(next).what, 'not yours', 'the turn is for the other friend'); assert.equal(b.receive(next).what, 'puzzle');
+});
+test('a puzzle is saved at every step, so looking away never deals a new litter', () => {
+  const s = box(), a = grown(12, 'A'), b = openGarden(s); fill(b, 12); let p = b.receive(a.invite(a.nodes[0])).p; const target = code(p.target); first(p, b.nodes[1]); p.root = b.nodes[1]; b.played(p);
+  const again = openGarden(s), q = again.puzzles[0]; assert.equal(q.stage, 'keep'); assert.deepEqual(q.kids.map(code), p.kids.map(code)); assert.equal(code(q.target), target); assert.equal(q.root, again.nodes[1]); keep(q, q.kids.findIndex(k => !same(k, q.target))); again.played(q); put(q, pool(q)[0]); again.played(q);
+  assert.equal(a.receive(again.turnLink(q)).what, 'puzzle'); assert.equal(openGarden(s).puzzles[0].stage, 'send');
+});
+test('a target needs both players, never exists already, and can always be reached', () => {
+  const many = {}; let fast = 0; for (let i = 0; i < 120; i++) {
+    const a = grown(15), b = grown(i % 4 ? 15 : 1), r = readLink(a.invite(a.nodes[i % 5])), to = aim(r.flowers, b.nodes); many[to.many] = (many[to.many] ?? 0) + 1;
+    assert.ok(!covers(r.flowers, to) && !covers(b.nodes, to)); assert.ok(![...r.flowers, ...b.nodes].some(f => same(f, to))); if (b.count > 1) { assert.ok(covers([...r.flowers, ...b.nodes], to)); assert.ok(match(r.flowers[0], to).some(Boolean), 'the flower that was sent always helps'); }
+    if (b.nodes.some(n => covers([r.flowers[0], n], to))) fast++;
+  } assert.ok(many[2] > 50 && many[3] > 12, JSON.stringify(many)); assert.ok(fast > 50, 'many can be won in one try');
+});
+test('offspring are all different, and the right pair always grows the target', () => {
+  let won = 0, all = 0; for (let i = 0; i < 60; i++) { const a = grown(10), b = grown(10), f = a.nodes[0], to = aim([f], b.nodes, [1, 0, 0]), n = b.nodes.find(n => covers([f, n], to)), l = brood(f, n, to); assert.equal(l.length, 6); l.forEach((k, x) => { assert.ok(!same(k, f) && !same(k, n)); assert.ok(l.every((o, y) => x === y || !same(k, o))); }); all++; if (l.some(k => same(k, to))) won++; }
+  assert.ok(won > 5 && won <= all);
+});
+test('petals match exactly up to six, and within two from seven on', () => {
+  for (let x = 3; x <= 10; x++) for (let y = 3; y <= 10; y++) assert.equal(petals(x, y), x === y || (x > 6 && y > 6 && Math.abs(x - y) <= 2), `${x} and ${y}`);
+  assert.equal(petals(6, 7), false); assert.equal(petals(8, 6), false); assert.equal(petals(7, 9), true); assert.equal(petals(7, 10), false);
 });
 test('flowers leave the tree, but live on in the families of their descendants', () => {
-  const s = box(), a = openGarden(s), first = a.nodes[0]; a.meet(madeUp('Jo')); const dead = a.mate(first); let n = first;
+  const s = box(), a = openGarden(s), first = a.nodes[0]; const dead = a.mate(first, madeUp('Jo')); let n = first;
   for (let i = 0; i < KEEP + 10; i++) n = a.grow(n, 0);
   const b = openGarden(s), saved = JSON.parse(s.d[KEY]).nodes; assert.equal(b.nodes.length, KEEP); assert.ok(!b.nodes.some(o => o.s === 0));
   let o = b.nodes[0], deep = 0; while (o.parent) { o = o.parent; deep++; } assert.equal(o.s, 0); assert.equal(deep, KEEP + 10); assert.ok(!saved.some(o => o.s === dead.s), 'one with no descendants is gone for good');
 });
-test('a flower you sent is kept until its reply can come', () => {
-  const s = box(), a = openGarden(s), b = openGarden(box()); a.meet(madeUp()); const gone = a.mate(a.nodes[0]), link = a.invite(gone); let n = gone.parent; for (let i = 0; i < KEEP + 5; i++) n = a.grow(n, 0);
-  b.receive(link); const again = openGarden(s), r = again.receive(b.reply(b.mate(b.nodes[0]))); assert.equal(r.what, 'made'); assert.equal(r.node.parent.s, gone.s);
+test('flowers in a puzzle are kept, even after they leave the tree', () => {
+  const s = box(), a = openGarden(s), b = grown(5, 'B'); fill(a, 5); const gone = a.nodes[0], link = a.invite(gone); let n = a.nodes[1]; for (let i = 0; i < KEEP + 5; i++) n = a.grow(n, 0);
+  const more = readLink(link).flowers.slice(1).map(code), q = b.receive(link).p, again = openGarden(s), r = again.receive(play(b, q)); assert.equal(r.what, 'puzzle'); assert.equal(r.p.root.s, gone.s); assert.ok(more.every(c => again.bag(r.p).map(code).includes(c)), 'flowers the target may need can still be grafted');
 });
 test('saving keeps everything, and a damaged save starts over with a copy kept', () => {
-  const s = box(), a = openGarden(s); fill(a, 60); a.name = ' Amber '; a.invite(a.nodes[3]); a.meet(madeUp('Zoë <b>')); const b = openGarden(s), all = g => g.nodes.map(n => [n.s, code(n), n.parent?.s, n.mate && code(n.mate) + n.mate.name, n.play, n.owed]);
-  assert.equal(b.isNew, false); assert.deepEqual(all(b), all(a)); assert.equal(b.name, 'Amber'); assert.equal(b.guest.name, 'Zoë <b>'); assert.equal(b.count, 60); assert.equal(b.sync(), false);
+  const s = box(), a = openGarden(s); fill(a, 60); a.name = ' Amber '; a.invite(a.nodes[3]); a.receive(writeLink(grown(4).invite(grown(4).nodes[0]), 'Zoë <b>')); const b = openGarden(s), all = g => g.nodes.map(n => [n.s, code(n), n.parent?.s, n.mate && code(n.mate) + n.mate.name, n.play, n.owed]);
+  assert.equal(b.isNew, false); assert.deepEqual(all(b), all(a)); assert.equal(b.name, 'Amber'); assert.equal(b.puzzles[0].them.name, 'Zoë <b>'); assert.equal(b.count, 60); assert.equal(b.sync(), false);
   a.grow(a.nodes[0], 0); assert.equal(b.sync(), true); assert.equal(b.count, 61); a.restart(); assert.equal(openGarden(s).count, 1); assert.equal(openGarden(s).name, 'Amber');
   for (const bad of ['{', '{}', JSON.stringify({ ...JSON.parse(s.d[KEY]), nodes: [{ g: 'x' }] })]) { const d = box({ [KEY]: bad }), c = openGarden(d); assert.ok(c.isNew && c.count === 1); assert.equal(d.d[KEY + '-damaged'], bad); }
 });
 test('it still works when nothing can be saved', () => { const a = openGarden({ getItem() { throw new Error(); }, setItem() { throw new Error(); } }); a.grow(a.nodes[0], 1); assert.equal(a.nodes.length, 2); });
 test('damaged links are refused, and nicknames are optional', () => {
   for (let i = 0; i < 500; i++) {
-    const f = madeUp(), one = writeInvite(f), two = writeReply({ play: f.play, id: randomId(), kid: f, mate: madeUp() });
+    const f = madeUp(), one = writeInvite({ ...f, id: randomId(), flowers: [f, madeUp()] }), two = writeReply({ play: f.play, id: randomId(), kid: f, mate: madeUp() });
     for (const card of [one, two]) for (const name of ['', 'Zoë <b>', '-']) { const link = writeLink(card, name); assert.match(link, /^[\w-]+$/); assert.equal(readLink(link).name, name); assert.equal(readLink(card + 'x'), null); assert.equal(readLink(card.slice(0, -4)), null); const at = 2 + i % (card.length - 2); assert.equal(readLink(card.slice(0, at) + (card[at] === 'a' ? 'b' : 'a') + card.slice(at + 1)), null); }
   }
   for (const bad of ['', 'x', 'i1', 'r1-', 'sent-f2']) assert.equal(readLink(bad), null); assert.equal(openGarden(box()).receive('nope').what, 'unknown');
@@ -97,7 +129,7 @@ test('nicknames travel safely', () => {
 });
 test('a family pairs your flowers with friends’, and shortens stretches alone', async () => {
   globalThis.matchMedia ??= () => ({ matches: false }); globalThis.document ??= { createElement: () => ({ getContext: () => null, addEventListener() {} }) }; const { lineage } = await import('../web/garden/view.js');
-  const a = openGarden(memory()), play = n => { a.meet(madeUp('Jo')); return a.mate(n); }; let n = play(a.nodes[0]); for (let i = 0; i < 8; i++) n = a.grow(n, 0); n = play(n);
+  const a = openGarden(memory()), play = n => a.mate(n, madeUp('Jo')); let n = play(a.nodes[0]); for (let i = 0; i < 8; i++) n = a.grow(n, 0); n = play(n);
   const l = lineage(n); assert.deepEqual(l.map(q => q.bead), [false, false, true, true, true, true, false, false], 'this one, its parent, four beads, the last pair’s flower and its parent'); assert.equal(l.findIndex(q => q.gap), 6, 'the skipped ones leave a gap');
   for (let i = 0; i < 12; i++) n = play(n); assert.equal(lineage(n).filter(q => q.n.mate).length, 7);
 });
